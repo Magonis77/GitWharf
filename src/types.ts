@@ -43,6 +43,7 @@ export type RepositorySnapshot = {
   worktrees: WorktreeSummary[];
   status: StatusSummary;
   remotes: string[];
+  githubContext: RepositoryGitHubContext | null;
 };
 
 export type TaskRecord = {
@@ -73,6 +74,11 @@ export type TaskWorkspaceSnapshot = {
   task: TaskRecord;
   status: StatusSummary;
   changes: ChangedFile[];
+};
+
+export type AppSettings = {
+  gitBinaryPath: string | null;
+  defaultEditorCommand: string | null;
 };
 
 export type CreateTaskInput = {
@@ -114,4 +120,79 @@ export type PullRequestLink = {
   compareUrl: string;
   branchName: string;
   baseBranch: string;
+};
+
+export type RepositoryGitHubContext = {
+  originUrl: string;
+  repoSlug: string;
+  owner: string;
+  activeAccountId: string | null;
+  activeAccountLogin: string | null;
+  preferredAccountId: string | null;
+  preferredAccountLogin: string | null;
+  status: string;
+};
+
+export type GitHubAccount = {
+  id: string;
+  login: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  isActive: boolean;
+  createdAt: string;
+};
+
+export type GitHubAuthState = {
+  clientId: string | null;
+  accounts: GitHubAccount[];
+};
+
+export type SetGitHubClientIdInput = {
+  clientId: string;
+};
+
+export type GitHubDeviceFlowStart = {
+  deviceCode: string;
+  userCode: string;
+  verificationUri: string;
+  expiresIn: number;
+  interval: number;
+};
+
+export type GitHubDeviceFlowPollInput = {
+  deviceCode: string;
+};
+
+export type GitHubDeviceFlowPollResult = {
+  status: string;
+  account: GitHubAccount | null;
+  retryAfterSeconds: number | null;
+  message: string | null;
+};
+
+export type SetActiveGitHubAccountInput = {
+  accountId: string;
+};
+
+export type RemoveGitHubAccountInput = {
+  accountId: string;
+};
+
+export type SetRepositoryGitHubAccountInput = {
+  repositoryId: string;
+  accountId: string;
+};
+
+export type UpdateTaskStatusInput = {
+  taskId: string;
+};
+
+export type LinkExistingWorktreeInput = {
+  repositoryId: string;
+  worktreePath: string;
+};
+
+export type UpdateAppSettingsInput = {
+  gitBinaryPath?: string | null;
+  defaultEditorCommand?: string | null;
 };

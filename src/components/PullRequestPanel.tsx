@@ -1,11 +1,20 @@
-import type { PullRequestLink } from "../types";
+import type { GitHubAccount, PullRequestLink } from "../types";
 
 type PullRequestPanelProps = {
   link: PullRequestLink | null;
   loading: boolean;
+  activeAccount: GitHubAccount | null;
+  openPending: boolean;
+  onOpenCompareUrl: (url: string) => Promise<void>;
 };
 
-export function PullRequestPanel({ link, loading }: PullRequestPanelProps) {
+export function PullRequestPanel({
+  link,
+  loading,
+  activeAccount,
+  openPending,
+  onOpenCompareUrl
+}: PullRequestPanelProps) {
   return (
     <div className="panel">
       <div className="panel-header">
@@ -32,6 +41,15 @@ export function PullRequestPanel({ link, loading }: PullRequestPanelProps) {
               {link.compareUrl}
             </a>
           </label>
+          <div className="account-and-actions-row">
+            <div className="inline-meta">
+              <span>GitHub account</span>
+              <strong>{activeAccount ? `@${activeAccount.login}` : "none selected"}</strong>
+            </div>
+            <button disabled={openPending} onClick={() => void onOpenCompareUrl(link.compareUrl)} type="button">
+              Open Compare
+            </button>
+          </div>
         </div>
       )}
     </div>

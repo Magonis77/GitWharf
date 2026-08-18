@@ -1,18 +1,30 @@
 import { invokeCommand } from "./tauri";
 import type {
+  AppSettings,
   CommitTaskInput,
   CreateBranchInput,
   CreateTaskInput,
   FileDiff,
   GitBinaryStatus,
+  GitHubAuthState,
+  GitHubDeviceFlowPollInput,
+  GitHubDeviceFlowPollResult,
+  GitHubDeviceFlowStart,
+  LinkExistingWorktreeInput,
+  RemoveGitHubAccountInput,
   PullRequestLink,
   RepositoryRecord,
   RepositorySnapshot,
+  SetActiveGitHubAccountInput,
+  SetGitHubClientIdInput,
+  SetRepositoryGitHubAccountInput,
   StagePathsInput,
   SwitchBranchInput,
   TaskFileDiffInput,
   TaskRecord,
-  TaskWorkspaceSnapshot
+  TaskWorkspaceSnapshot,
+  UpdateAppSettingsInput,
+  UpdateTaskStatusInput
 } from "../types";
 
 export async function detectGitBinary(): Promise<GitBinaryStatus> {
@@ -95,4 +107,72 @@ export async function openRepositoryInSystem(repositoryId: string): Promise<void
 
 export async function openTaskWorktreeInSystem(taskId: string): Promise<void> {
   return invokeCommand<void>("open_task_worktree_in_system", { taskId });
+}
+
+export async function openExternalUrl(url: string): Promise<void> {
+  return invokeCommand<void>("open_external_url", { url });
+}
+
+export async function getGitHubAuthState(): Promise<GitHubAuthState> {
+  return invokeCommand<GitHubAuthState>("get_github_auth_state");
+}
+
+export async function setGitHubClientIdValue(input: SetGitHubClientIdInput): Promise<GitHubAuthState> {
+  return invokeCommand<GitHubAuthState>("set_github_client_id_value", { input });
+}
+
+export async function startGitHubDeviceFlow(): Promise<GitHubDeviceFlowStart> {
+  return invokeCommand<GitHubDeviceFlowStart>("start_github_device_flow");
+}
+
+export async function pollGitHubDeviceFlow(
+  input: GitHubDeviceFlowPollInput
+): Promise<GitHubDeviceFlowPollResult> {
+  return invokeCommand<GitHubDeviceFlowPollResult>("poll_github_device_flow", { input });
+}
+
+export async function setActiveGitHubAccountValue(
+  input: SetActiveGitHubAccountInput
+): Promise<GitHubAuthState> {
+  return invokeCommand<GitHubAuthState>("set_active_github_account_value", { input });
+}
+
+export async function removeGitHubAccountValue(
+  input: RemoveGitHubAccountInput
+): Promise<GitHubAuthState> {
+  return invokeCommand<GitHubAuthState>("remove_github_account_value", { input });
+}
+
+export async function setRepositoryGitHubAccountValue(
+  input: SetRepositoryGitHubAccountInput
+): Promise<RepositorySnapshot> {
+  return invokeCommand<RepositorySnapshot>("set_repository_github_account_value", { input });
+}
+
+export async function archiveTaskValue(input: UpdateTaskStatusInput): Promise<TaskRecord> {
+  return invokeCommand<TaskRecord>("archive_task_value", { input });
+}
+
+export async function reopenTaskValue(input: UpdateTaskStatusInput): Promise<TaskRecord> {
+  return invokeCommand<TaskRecord>("reopen_task_value", { input });
+}
+
+export async function linkExistingWorktree(input: LinkExistingWorktreeInput): Promise<TaskRecord> {
+  return invokeCommand<TaskRecord>("link_existing_worktree", { input });
+}
+
+export async function getAppSettings(): Promise<AppSettings> {
+  return invokeCommand<AppSettings>("get_app_settings");
+}
+
+export async function updateAppSettings(input: UpdateAppSettingsInput): Promise<AppSettings> {
+  return invokeCommand<AppSettings>("update_app_settings", { input });
+}
+
+export async function openRepositoryInEditor(repositoryId: string): Promise<void> {
+  return invokeCommand<void>("open_repository_in_editor", { repositoryId });
+}
+
+export async function openTaskWorktreeInEditor(taskId: string): Promise<void> {
+  return invokeCommand<void>("open_task_worktree_in_editor", { taskId });
 }

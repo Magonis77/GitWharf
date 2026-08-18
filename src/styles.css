@@ -18,7 +18,8 @@ body {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
 }
 
@@ -117,6 +118,14 @@ code {
 }
 
 .field input {
+  background: rgba(4, 8, 7, 0.7);
+  border: 1px solid rgba(154, 191, 175, 0.2);
+  border-radius: 14px;
+  color: inherit;
+  padding: 12px 14px;
+}
+
+.field select {
   background: rgba(4, 8, 7, 0.7);
   border: 1px solid rgba(154, 191, 175, 0.2);
   border-radius: 14px;
@@ -237,6 +246,36 @@ code {
   padding: 6px 10px;
 }
 
+.inline-action-button.destructive {
+  background: rgba(203, 84, 65, 0.12);
+  color: #ffcabf;
+  border-color: rgba(203, 84, 65, 0.22);
+}
+
+.inline-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.account-summary-card {
+  margin-bottom: 16px;
+  padding: 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(160, 198, 181, 0.08);
+}
+
+.account-summary-card strong,
+.account-summary-card code {
+  display: block;
+}
+
+.helper-text {
+  margin: 8px 0 0;
+  color: #a6b8af;
+}
+
 .commit-form {
   margin-top: 16px;
   display: flex;
@@ -317,6 +356,14 @@ code {
   border: 1px solid transparent;
 }
 
+.task-select-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
 .repo-card-selected {
   border-color: rgba(129, 212, 173, 0.48);
   background: rgba(129, 212, 173, 0.08);
@@ -361,6 +408,19 @@ code {
 
 .badge.dirty,
 .badge.locked {
+  background: rgba(234, 156, 97, 0.18);
+  color: #ffc18b;
+}
+
+.badge.preferred-active,
+.badge.owner-match {
+  background: rgba(121, 233, 152, 0.18);
+  color: #9cf0b4;
+}
+
+.badge.preferred-mismatch,
+.badge.owner-mismatch,
+.badge.no-active-account {
   background: rgba(234, 156, 97, 0.18);
   color: #ffc18b;
 }
@@ -415,6 +475,22 @@ code {
   padding: 18px;
 }
 
+.account-and-actions-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.account-and-actions-row button {
+  background: rgba(123, 224, 182, 0.16);
+  color: #c9f9e2;
+  border: 1px solid rgba(123, 224, 182, 0.22);
+  border-radius: 999px;
+  padding: 10px 16px;
+}
+
 .empty-state {
   background: rgba(255, 255, 255, 0.03);
   color: #a6b8af;
@@ -430,6 +506,25 @@ code {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.repository-account-field {
+  margin-top: 16px;
+}
+
+.archived-task-section {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(160, 198, 181, 0.08);
+}
+
+.compact-header {
+  margin-bottom: 10px;
+}
+
+.archived-task-card {
+  background: rgba(255, 255, 255, 0.015);
+  border-color: rgba(160, 198, 181, 0.08);
 }
 
 @media (max-width: 1100px) {

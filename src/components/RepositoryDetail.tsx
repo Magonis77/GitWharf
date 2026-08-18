@@ -1,19 +1,35 @@
-import type { RepositorySnapshot } from "../types";
+import type { GitHubAccount, RepositorySnapshot, TaskRecord } from "../types";
 
 type RepositoryDetailProps = {
   snapshot: RepositorySnapshot | null;
+  tasks: TaskRecord[];
+  githubAccounts: GitHubAccount[];
   branchSwitchPending: boolean;
   openPending: boolean;
+  openEditorPending: boolean;
+  githubPreferencePending: boolean;
+  linkWorktreePending: boolean;
   onSwitchBranch: (branchName: string) => Promise<void>;
   onOpenRepository: () => Promise<void>;
+  onOpenInEditor: () => Promise<void>;
+  onSetPreferredGitHubAccount: (accountId: string) => Promise<void>;
+  onLinkWorktree: (worktreePath: string) => Promise<void>;
 };
 
 export function RepositoryDetail({
   snapshot,
+  tasks,
+  githubAccounts,
   branchSwitchPending,
   openPending,
+  openEditorPending,
+  githubPreferencePending,
+  linkWorktreePending,
   onSwitchBranch,
-  onOpenRepository
+  onOpenRepository,
+  onOpenInEditor,
+  onSetPreferredGitHubAccount,
+  onLinkWorktree
 }: RepositoryDetailProps) {
   if (!snapshot) {
     return (
@@ -35,14 +51,24 @@ export function RepositoryDetail({
             <span className={snapshot.status.isClean ? "badge clean" : "badge dirty"}>
               {snapshot.status.isClean ? "Clean" : "Dirty"}
             </span>
-            <button
-              className="inline-action-button"
-              disabled={openPending}
-              onClick={() => void onOpenRepository()}
-              type="button"
-            >
-              Open Folder
-            </button>
+            <div className="inline-actions">
+              <button
+                className="inline-action-button"
+                disabled={openEditorPending}
+                onClick={() => void onOpenInEditor()}
+                type="button"
+              >
+                Open In Editor
+              </button>
+              <button
+                className="inline-action-button"
+                disabled={openPending}
+                onClick={() => void onOpenRepository()}
+                type="button"
+              >
+                Open Folder
+              </button>
+            </div>
           </div>
         </div>
         <div className="stats-grid">
@@ -64,6 +90,56 @@ export function RepositoryDetail({
           </div>
         </div>
       </div>
+
+      {snapshot.githubContext ? (
+        <div className="panel">
+          <div className="panel-header">
+            <div>
+              <h3>GitHub Context</h3>
+              <p>Match each repository to the GitHub account you want to use by default.</p>
+            </div>
+            <span className={`badge ${snapshot.githubContext.status}`}>
+              {formatGitHubContextStatus(snapshot.githubContext.status)}
+            </span>
+          </div>
+          <div className="detail-grid">
+            <div className="stat-card">
+              <span>Remote Owner</span>
+              <strong>{snapshot.githubContext.owner}</strong>
+              <code>{snapshot.githubContext.repoSlug}</code>
+            </div>
+            <div className="stat-card">
+              <span>Active GitHub Account</span>
+              <strong>{snapshot.githubContext.activeAccountLogin ?? "None"}</strong>
+              <code>{snapshot.githubContext.originUrl}</code>
+            </div>
+          </div>
+          <label className="field repository-account-field">
+            <span>Preferred GitHub account for this repository</span>
+            <select
+              disabled={githubPreferencePending || githubAccounts.length === 0}
+              value={snapshot.githubContext.preferredAccountId ?? ""}
+              onChange={(event) => {
+                if (!event.target.value) {
+                  return;
+                }
+
+                void onSetPreferredGitHubAccount(event.target.value);
+              }}
+            >
+              <option value="" disabled>
+                {githubAccounts.length ? "Select an account" : "No stored accounts"}
+              </option>
+              {githubAccounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  @{account.login}
+                  {account.isActive ? " (active)" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      ) : null}
 
       <div className="detail-grid">
         <div className="panel">
@@ -119,6 +195,56 @@ export function RepositoryDetail({
           </ul>
         </div>
       </div>
+      {linkableWorktrees(snapshot, tasks).length ? (
+        <div className="panel">
+          <div className="panel-header">
+            <h3>Link Existing Worktrees</h3>
+            <p>Bring externally created branch worktrees into the task workflow.</p>
+          </div>
+          <div className="repo-list">
+            {linkableWorktrees(snapshot, tasks).map((worktree) => (
+              <div className="repo-card" key={worktree.path}>
+                <div className="repo-card-title-row">
+                  <strong>{worktree.branch}</strong>
+                  <button
+                    className="inline-action-button"
+                    disabled={linkWorktreePending}
+                    onClick={() => void onLinkWorktree(worktree.path)}
+                    type="button"
+                  >
+                    Link Task
+                  </button>
+                </div>
+                <code>{worktree.path}</code>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
+}
+
+function linkableWorktrees(snapshot: RepositorySnapshot, tasks: TaskRecord[]) {
+  const linkedPaths = new Set(tasks.map((task) => task.worktreePath));
+  return snapshot.worktrees.filter(
+    (worktree) => !worktree.isCurrent && Boolean(worktree.branch) && !linkedPaths.has(worktree.path)
+  );
+}
+
+function formatGitHubContextStatus(status: string): string {
+  switch (status) {
+    case "preferred-active":
+      return "Preferred Active";
+    case "preferred-mismatch":
+      return "Needs Switch";
+    case "owner-match":
+      return "Owner Match";
+    case "owner-mismatch":
+      return "Owner Mismatch";
+    case "no-active-account":
+      return "No Active Account";
+    default:
+      return status;
+  }
 }

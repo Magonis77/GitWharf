@@ -28,17 +28,21 @@ pub enum GitWharfError {
 pub type AppResult<T> = Result<T, GitWharfError>;
 
 pub fn detect_git_binary_status() -> GitBinaryStatus {
+    detect_git_binary_status_with_override(std::env::var("GITWHARF_GIT_BINARY").ok())
+}
+
+pub fn detect_git_binary_status_with_override(git_binary_path: Option<String>) -> GitBinaryStatus {
     match run_git_command(None, &["--version"]) {
         Ok(output) => GitBinaryStatus {
             detected: true,
             version: Some(output.stdout.trim().to_string()),
-            path: find_git_path(),
+            path: git_binary_path.or_else(find_git_path),
             message: "Git is available.".to_string(),
         },
         Err(error) => GitBinaryStatus {
             detected: false,
             version: None,
-            path: None,
+            path: git_binary_path,
             message: error.to_string(),
         },
     }
@@ -47,15 +51,17 @@ pub fn detect_git_binary_status() -> GitBinaryStatus {
 pub fn canonicalize_repo_path(input: &str) -> AppResult<PathBuf> {
     let path = PathBuf::from(input);
     if !path.exists() {
-      return Err(GitWharfError::Message(format!("Path does not exist: {input}")));
+        return Err(GitWharfError::Message(format!(
+            "Path does not exist: {input}"
+        )));
     }
 
     let canonical = std::fs::canonicalize(&path)?;
     if !canonical.join(".git").exists() && !is_git_worktree(&canonical)? {
-      return Err(GitWharfError::Message(format!(
-        "Path is not a Git working tree: {}",
-        canonical.display()
-      )));
+        return Err(GitWharfError::Message(format!(
+            "Path is not a Git working tree: {}",
+            canonical.display()
+        )));
     }
 
     Ok(canonical)
@@ -113,10 +119,7 @@ pub fn list_branches(path: &Path) -> AppResult<Vec<BranchSummary>> {
 }
 
 pub fn list_worktrees(path: &Path) -> AppResult<Vec<WorktreeSummary>> {
-    let output = run_git_command(
-        Some(path),
-        &["worktree", "list", "--porcelain"],
-    )?;
+    let output = run_git_command(Some(path), &["worktree", "list", "--porcelain"])?;
 
     let mut worktrees = Vec::new();
     let mut current_path: Option<String> = None;
@@ -194,7 +197,9 @@ pub fn create_task_worktree(
     let base_branch = base_branch
         .and_then(|value| empty_to_none(value))
         .or_else(|| repository.head_branch.clone())
-        .ok_or_else(|| GitWharfError::Message("A base branch is required to create a task.".to_string()))?;
+        .ok_or_else(|| {
+            GitWharfError::Message("A base branch is required to create a task.".to_string())
+        })?;
 
     let branch_name = requested_branch_name
         .and_then(|value| empty_to_none(value))
@@ -206,7 +211,8 @@ pub fn create_task_worktree(
         )));
     }
 
-    let worktree_path = build_worktree_path(&repository_path, &repository.display_name, &branch_name);
+    let worktree_path =
+        build_worktree_path(&repository_path, &repository.display_name, &branch_name);
     if worktree_path.exists() {
         return Err(GitWharfError::Message(format!(
             "Worktree path already exists: {}",
@@ -243,6 +249,25 @@ pub fn create_task_worktree(
     })
 }
 
+pub fn build_task_record_from_worktree(
+    repository: &RepositoryRecord,
+    worktree: &WorktreeSummary,
+) -> AppResult<TaskRecord> {
+    let branch_name = worktree.branch.clone().ok_or_else(|| {
+        GitWharfError::Message("Only branch-backed worktrees can be linked as tasks.".to_string())
+    })?;
+
+    Ok(TaskRecord {
+        id: format!("task-{}", Uuid::new_v4().simple()),
+        repository_id: repository.id.clone(),
+        title: humanize_branch_name(&branch_name),
+        branch_name,
+        worktree_path: worktree.path.clone(),
+        status: "active".to_string(),
+        created_at: unix_timestamp_string(),
+    })
+}
+
 pub fn create_branch(
     repository: &RepositoryRecord,
     branch_name: &str,
@@ -252,17 +277,23 @@ pub fn create_branch(
     let repository_path = Path::new(&repository.path);
     let branch_name = branch_name.trim();
     if branch_name.is_empty() {
-        return Err(GitWharfError::Message("Branch name is required.".to_string()));
+        return Err(GitWharfError::Message(
+            "Branch name is required.".to_string(),
+        ));
     }
 
     if branch_exists(repository_path, branch_name)? {
-        return Err(GitWharfError::Message(format!("Branch already exists: {branch_name}")));
+        return Err(GitWharfError::Message(format!(
+            "Branch already exists: {branch_name}"
+        )));
     }
 
     let base_ref = base_ref
         .and_then(empty_to_none)
         .or_else(|| repository.head_branch.clone())
-        .ok_or_else(|| GitWharfError::Message("A base ref is required to create a branch.".to_string()))?;
+        .ok_or_else(|| {
+            GitWharfError::Message("A base ref is required to create a branch.".to_string())
+        })?;
 
     if checkout {
         let status = read_status_summary(repository_path)?;
@@ -277,10 +308,7 @@ pub fn create_branch(
             &["switch", "-c", branch_name, &base_ref],
         )?;
     } else {
-        run_git_command(
-            Some(repository_path),
-            &["branch", branch_name, &base_ref],
-        )?;
+        run_git_command(Some(repository_path), &["branch", branch_name, &base_ref])?;
     }
 
     Ok(())
@@ -290,11 +318,15 @@ pub fn switch_branch(repository: &RepositoryRecord, branch_name: &str) -> AppRes
     let repository_path = Path::new(&repository.path);
     let branch_name = branch_name.trim();
     if branch_name.is_empty() {
-        return Err(GitWharfError::Message("Branch name is required.".to_string()));
+        return Err(GitWharfError::Message(
+            "Branch name is required.".to_string(),
+        ));
     }
 
     if !branch_exists(repository_path, branch_name)? {
-        return Err(GitWharfError::Message(format!("Unknown branch: {branch_name}")));
+        return Err(GitWharfError::Message(format!(
+            "Unknown branch: {branch_name}"
+        )));
     }
 
     let status = read_status_summary(repository_path)?;
@@ -323,20 +355,15 @@ pub fn get_task_file_diff(task: &TaskRecord, file_path: &str) -> AppResult<FileD
     let worktree_path = Path::new(&task.worktree_path);
     let file_path = file_path.trim();
     if file_path.is_empty() {
-        return Err(GitWharfError::Message("A file path is required.".to_string()));
+        return Err(GitWharfError::Message(
+            "A file path is required.".to_string(),
+        ));
     }
 
-    let staged_patch = run_git_command(
-        Some(worktree_path),
-        &["diff", "--cached", "--", file_path],
-    )?
-    .stdout;
+    let staged_patch =
+        run_git_command(Some(worktree_path), &["diff", "--cached", "--", file_path])?.stdout;
 
-    let unstaged_patch = run_git_command(
-        Some(worktree_path),
-        &["diff", "--", file_path],
-    )?
-    .stdout;
+    let unstaged_patch = run_git_command(Some(worktree_path), &["diff", "--", file_path])?.stdout;
 
     Ok(FileDiff {
         path: file_path.to_string(),
@@ -359,14 +386,20 @@ pub fn unstage_paths_for_task(task: &TaskRecord, paths: &[String]) -> AppResult<
 
 pub fn discard_paths_for_task(task: &TaskRecord, paths: &[String]) -> AppResult<()> {
     if paths.is_empty() {
-        return Err(GitWharfError::Message("At least one path is required.".to_string()));
+        return Err(GitWharfError::Message(
+            "At least one path is required.".to_string(),
+        ));
     }
 
     let worktree_path = Path::new(&task.worktree_path);
 
     for path in paths {
         if is_tracked_path(worktree_path, path)? {
-            run_git_paths_command(worktree_path, &["restore", "--worktree", "--source=HEAD", "--"], &[path.clone()])?;
+            run_git_paths_command(
+                worktree_path,
+                &["restore", "--worktree", "--source=HEAD", "--"],
+                &[path.clone()],
+            )?;
         } else {
             run_git_paths_command(worktree_path, &["clean", "-f", "--"], &[path.clone()])?;
         }
@@ -378,7 +411,9 @@ pub fn discard_paths_for_task(task: &TaskRecord, paths: &[String]) -> AppResult<
 pub fn commit_task(task: &TaskRecord, message: &str) -> AppResult<()> {
     let trimmed = message.trim();
     if trimmed.is_empty() {
-        return Err(GitWharfError::Message("Commit message is required.".to_string()));
+        return Err(GitWharfError::Message(
+            "Commit message is required.".to_string(),
+        ));
     }
 
     run_git_command(
@@ -399,10 +434,7 @@ pub fn fetch_repository(repository: &RepositoryRecord) -> AppResult<()> {
 }
 
 pub fn pull_task(task: &TaskRecord) -> AppResult<()> {
-    run_git_command(
-        Some(Path::new(&task.worktree_path)),
-        &["pull", "--ff-only"],
-    )?;
+    run_git_command(Some(Path::new(&task.worktree_path)), &["pull", "--ff-only"])?;
 
     Ok(())
 }
@@ -425,27 +457,48 @@ pub fn push_task(task: &TaskRecord) -> AppResult<()> {
 
 pub fn build_pull_request_link(task: &TaskRecord) -> AppResult<PullRequestLink> {
     let worktree_path = Path::new(&task.worktree_path);
-    let origin_url = run_git_command(Some(worktree_path), &["remote", "get-url", "origin"])?
-        .stdout;
-    let github_repo = parse_github_repo(origin_url.trim()).ok_or_else(|| {
-        GitWharfError::Message("Only GitHub remotes are supported for PR links right now.".to_string())
+    let remote = inspect_github_remote(worktree_path)?.ok_or_else(|| {
+        GitWharfError::Message(
+            "Only GitHub remotes are supported for PR links right now.".to_string(),
+        )
     })?;
 
-    let base_branch = detect_default_base_branch(worktree_path)?.unwrap_or_else(|| "main".to_string());
+    let base_branch =
+        detect_default_base_branch(worktree_path)?.unwrap_or_else(|| "main".to_string());
 
     Ok(PullRequestLink {
         provider: "github".to_string(),
         compare_url: format!(
-            "https://github.com/{github_repo}/compare/{base_branch}...{}?expand=1",
-            task.branch_name
+            "https://github.com/{}/compare/{base_branch}...{}?expand=1",
+            remote.repo_slug, task.branch_name
         ),
         branch_name: task.branch_name.clone(),
         base_branch,
     })
 }
 
+pub fn inspect_github_remote(path: &Path) -> AppResult<Option<GitHubRemoteInfo>> {
+    let origin_url = match run_git_command(Some(path), &["remote", "get-url", "origin"]) {
+        Ok(output) => output.stdout.trim().to_string(),
+        Err(GitWharfError::Git(_)) => return Ok(None),
+        Err(error) => return Err(error),
+    };
+
+    let repo_slug = match parse_github_repo(&origin_url) {
+        Some(repo_slug) => repo_slug,
+        None => return Ok(None),
+    };
+    let owner = repo_slug.split('/').next().unwrap_or_default().to_string();
+
+    Ok(Some(GitHubRemoteInfo {
+        origin_url,
+        repo_slug,
+        owner,
+    }))
+}
+
 fn run_git_command(path: Option<&Path>, args: &[&str]) -> AppResult<GitCommandOutput> {
-    let mut command = Command::new("git");
+    let mut command = Command::new(resolve_git_binary());
     command.args(args);
 
     if let Some(path) = path {
@@ -466,10 +519,12 @@ fn run_git_command(path: Option<&Path>, args: &[&str]) -> AppResult<GitCommandOu
 
 fn run_git_paths_command(path: &Path, prefix_args: &[&str], paths: &[String]) -> AppResult<()> {
     if paths.is_empty() {
-        return Err(GitWharfError::Message("At least one path is required.".to_string()));
+        return Err(GitWharfError::Message(
+            "At least one path is required.".to_string(),
+        ));
     }
 
-    let mut command = Command::new("git");
+    let mut command = Command::new(resolve_git_binary());
     command.args(prefix_args);
     command.args(paths);
     command.current_dir(path);
@@ -567,7 +622,10 @@ mod tests {
     #[test]
     fn slugify_normalizes_titles() {
         assert_eq!(slugify("Implement Task Board!"), "implement-task-board");
-        assert_eq!(slugify("  fix___branch   switching "), "fix-branch-switching");
+        assert_eq!(
+            slugify("  fix___branch   switching "),
+            "fix-branch-switching"
+        );
         assert_eq!(slugify(""), "");
     }
 
@@ -597,7 +655,8 @@ mod tests {
 
     #[test]
     fn parse_status_summary_counts_git_states() {
-        let status = parse_status_summary("M  staged.txt\n M modified.txt\n?? new.txt\nUU conflict.txt\n");
+        let status =
+            parse_status_summary("M  staged.txt\n M modified.txt\n?? new.txt\nUU conflict.txt\n");
 
         assert_eq!(status.staged, 2);
         assert_eq!(status.unstaged, 2);
@@ -608,7 +667,8 @@ mod tests {
 
     #[test]
     fn parse_changed_files_extracts_codes_and_flags() {
-        let changes = parse_changed_files("M  staged.txt\n M modified.txt\n?? new.txt\nUU conflict.txt\n");
+        let changes =
+            parse_changed_files("M  staged.txt\n M modified.txt\n?? new.txt\nUU conflict.txt\n");
 
         assert_eq!(changes.len(), 4);
         assert_eq!(changes[0].path, "staged.txt");
@@ -632,13 +692,24 @@ mod tests {
             .expect("branch should be created");
 
         let branches = list_branches(&repo_dir).expect("branches should list");
-        assert!(branches.iter().any(|branch| branch.name == "feature/test-branch"));
-        assert!(branches.iter().any(|branch| branch.name == "main" && branch.is_current));
+        assert!(
+            branches
+                .iter()
+                .any(|branch| branch.name == "feature/test-branch")
+        );
+        assert!(
+            branches
+                .iter()
+                .any(|branch| branch.name == "main" && branch.is_current)
+        );
 
         switch_branch(&repository, "feature/test-branch").expect("branch should switch");
 
         let refreshed = build_repository_record(&repo_dir).expect("repo should refresh");
-        assert_eq!(refreshed.head_branch.as_deref(), Some("feature/test-branch"));
+        assert_eq!(
+            refreshed.head_branch.as_deref(),
+            Some("feature/test-branch")
+        );
 
         fs::remove_dir_all(repo_dir).ok();
     }
@@ -699,7 +770,10 @@ mod tests {
         )
         .expect("discard should work");
 
-        assert_eq!(fs::read_to_string(task_path.join("tracked.txt")).unwrap(), "before\n");
+        assert_eq!(
+            fs::read_to_string(task_path.join("tracked.txt")).unwrap(),
+            "before\n"
+        );
         assert!(!task_path.join("scratch.txt").exists());
 
         fs::remove_dir_all(repo_dir.parent().unwrap()).ok();
@@ -747,6 +821,31 @@ mod tests {
             Some("Magonis77/GitWharf")
         );
         assert_eq!(parse_github_repo("git@gitlab.com:foo/bar.git"), None);
+    }
+
+    #[test]
+    fn inspect_github_remote_reads_origin_owner_and_slug() {
+        let repository_path = make_temp_dir("inspect-remote");
+        init_git_repo(&repository_path);
+        git(
+            &repository_path,
+            &[
+                "remote",
+                "add",
+                "origin",
+                "git@github.com:Magonis77/GitWharf.git",
+            ],
+        );
+
+        let remote = inspect_github_remote(&repository_path)
+            .expect("remote inspection should succeed")
+            .expect("github remote should be detected");
+
+        assert_eq!(remote.owner, "Magonis77");
+        assert_eq!(remote.repo_slug, "Magonis77/GitWharf");
+        assert_eq!(remote.origin_url, "git@github.com:Magonis77/GitWharf.git");
+
+        fs::remove_dir_all(repository_path.parent().unwrap()).ok();
     }
 
     fn make_temp_dir(label: &str) -> PathBuf {
@@ -800,8 +899,13 @@ mod tests {
 }
 
 fn branch_exists(path: &Path, branch_name: &str) -> AppResult<bool> {
-    let output = Command::new("git")
-        .args(["show-ref", "--verify", "--quiet", &format!("refs/heads/{branch_name}")])
+    let output = Command::new(resolve_git_binary())
+        .args([
+            "show-ref",
+            "--verify",
+            "--quiet",
+            &format!("refs/heads/{branch_name}"),
+        ])
         .current_dir(path)
         .output()?;
 
@@ -809,7 +913,7 @@ fn branch_exists(path: &Path, branch_name: &str) -> AppResult<bool> {
 }
 
 fn branch_has_upstream(path: &Path, branch_name: &str) -> AppResult<bool> {
-    let output = Command::new("git")
+    let output = Command::new(resolve_git_binary())
         .args([
             "rev-parse",
             "--abbrev-ref",
@@ -842,7 +946,7 @@ fn parse_github_repo(remote: &str) -> Option<String> {
 }
 
 fn is_tracked_path(path: &Path, file_path: &str) -> AppResult<bool> {
-    let output = Command::new("git")
+    let output = Command::new(resolve_git_binary())
         .args(["ls-files", "--error-unmatch", "--", file_path])
         .current_dir(path)
         .output()?;
@@ -851,7 +955,7 @@ fn is_tracked_path(path: &Path, file_path: &str) -> AppResult<bool> {
 }
 
 fn is_git_worktree(path: &Path) -> AppResult<bool> {
-    let output = Command::new("git")
+    let output = Command::new(resolve_git_binary())
         .args(["rev-parse", "--is-inside-work-tree"])
         .current_dir(path)
         .output()?;
@@ -860,12 +964,17 @@ fn is_git_worktree(path: &Path) -> AppResult<bool> {
 }
 
 fn find_git_path() -> Option<String> {
-    let output = Command::new("which").arg("git").output().ok()?;
+    let binary = resolve_git_binary();
+    let output = Command::new("which").arg(binary).output().ok()?;
     if !output.status.success() {
         return None;
     }
 
     Some(String::from_utf8_lossy(&output.stdout).trim().to_string())
+}
+
+fn resolve_git_binary() -> String {
+    std::env::var("GITWHARF_GIT_BINARY").unwrap_or_else(|_| "git".to_string())
 }
 
 fn derive_repository_id(path: &Path) -> String {
@@ -915,6 +1024,24 @@ fn slugify(value: &str) -> String {
     slug.trim_matches('-').to_string()
 }
 
+fn humanize_branch_name(branch_name: &str) -> String {
+    branch_name
+        .split('/')
+        .next_back()
+        .unwrap_or(branch_name)
+        .split('-')
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            let mut chars = part.chars();
+            match chars.next() {
+                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+                None => String::new(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn unix_timestamp_string() -> String {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -933,4 +1060,11 @@ fn empty_to_none(value: &str) -> Option<String> {
 
 struct GitCommandOutput {
     stdout: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct GitHubRemoteInfo {
+    pub origin_url: String,
+    pub repo_slug: String,
+    pub owner: String,
 }

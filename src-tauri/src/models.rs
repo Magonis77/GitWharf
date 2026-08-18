@@ -57,6 +57,7 @@ pub struct RepositorySnapshot {
     pub worktrees: Vec<WorktreeSummary>,
     pub status: StatusSummary,
     pub remotes: Vec<String>,
+    pub github_context: Option<RepositoryGitHubContext>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -106,6 +107,13 @@ pub struct TaskWorkspaceSnapshot {
     pub changes: Vec<ChangedFile>,
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppSettings {
+    pub git_binary_path: Option<String>,
+    pub default_editor_command: Option<String>,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StagePathsInput {
@@ -150,4 +158,107 @@ pub struct PullRequestLink {
     pub compare_url: String,
     pub branch_name: String,
     pub base_branch: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RepositoryGitHubContext {
+    pub origin_url: String,
+    pub repo_slug: String,
+    pub owner: String,
+    pub active_account_id: Option<String>,
+    pub active_account_login: Option<String>,
+    pub preferred_account_id: Option<String>,
+    pub preferred_account_login: Option<String>,
+    pub status: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitHubAccount {
+    pub id: String,
+    pub login: String,
+    pub display_name: Option<String>,
+    pub avatar_url: Option<String>,
+    #[serde(skip_serializing)]
+    pub access_token: String,
+    pub is_active: bool,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitHubAuthState {
+    pub client_id: Option<String>,
+    pub accounts: Vec<GitHubAccount>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetGitHubClientIdInput {
+    pub client_id: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitHubDeviceFlowStart {
+    pub device_code: String,
+    pub user_code: String,
+    pub verification_uri: String,
+    pub expires_in: u64,
+    pub interval: u64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitHubDeviceFlowPollInput {
+    pub device_code: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitHubDeviceFlowPollResult {
+    pub status: String,
+    pub account: Option<GitHubAccount>,
+    pub retry_after_seconds: Option<u64>,
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetActiveGitHubAccountInput {
+    pub account_id: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoveGitHubAccountInput {
+    pub account_id: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetRepositoryGitHubAccountInput {
+    pub repository_id: String,
+    pub account_id: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateTaskStatusInput {
+    pub task_id: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LinkExistingWorktreeInput {
+    pub repository_id: String,
+    pub worktree_path: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateAppSettingsInput {
+    pub git_binary_path: Option<String>,
+    pub default_editor_command: Option<String>,
 }

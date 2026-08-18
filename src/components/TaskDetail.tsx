@@ -3,10 +3,18 @@ import type { TaskRecord } from "../types";
 type TaskDetailProps = {
   task: TaskRecord | null;
   openPending: boolean;
+  openEditorPending: boolean;
   onOpenWorktree: () => Promise<void>;
+  onOpenInEditor: () => Promise<void>;
 };
 
-export function TaskDetail({ task, openPending, onOpenWorktree }: TaskDetailProps) {
+export function TaskDetail({
+  task,
+  openPending,
+  openEditorPending,
+  onOpenWorktree,
+  onOpenInEditor
+}: TaskDetailProps) {
   return (
     <div className="panel">
       <div className="panel-header">
@@ -14,14 +22,24 @@ export function TaskDetail({ task, openPending, onOpenWorktree }: TaskDetailProp
           <h3>Task Worktree</h3>
           <p>GitWharf-created branch workspace</p>
         </div>
-        <button
-          className="inline-action-button"
-          disabled={!task || openPending}
-          onClick={() => void onOpenWorktree()}
-          type="button"
-        >
-          Open Folder
-        </button>
+        <div className="inline-actions">
+          <button
+            className="inline-action-button"
+            disabled={!task || openEditorPending}
+            onClick={() => void onOpenInEditor()}
+            type="button"
+          >
+            Open In Editor
+          </button>
+          <button
+            className="inline-action-button"
+            disabled={!task || openPending}
+            onClick={() => void onOpenWorktree()}
+            type="button"
+          >
+            Open Folder
+          </button>
+        </div>
       </div>
       {!task ? (
         <div className="empty-state">Select a task to inspect its linked worktree.</div>
