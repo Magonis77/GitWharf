@@ -40,6 +40,7 @@ import {
 import { BranchCreationForm } from "./components/BranchCreationForm";
 import { GitHubAccountsPanel } from "./components/GitHubAccountsPanel";
 import { PullRequestPanel } from "./components/PullRequestPanel";
+import { RecentCommitsPanel } from "./components/RecentCommitsPanel";
 import { RepoRegistrationForm } from "./components/RepoRegistrationForm";
 import { RemoteActionsPanel } from "./components/RemoteActionsPanel";
 import { RepositoryDetail } from "./components/RepositoryDetail";
@@ -53,6 +54,9 @@ import type { GitHubDeviceFlowPollResult, GitHubDeviceFlowStart } from "./types"
 
 export function App() {
   const queryClient = useQueryClient();
+  const [activeView, setActiveView] = useState<"workspace" | "repository" | "accounts" | "settings">(
+    "workspace"
+  );
   const [selectedRepositoryId, setSelectedRepositoryId] = useState<string | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [selectedDiffPath, setSelectedDiffPath] = useState<string | null>(null);
@@ -331,46 +335,103 @@ export function App() {
   const selectedTask = tasksQuery.data?.find((task) => task.id === selectedTaskId) ?? null;
   const activeGitHubAccount =
     githubAuthQuery.data?.accounts.find((account) => account.isActive) ?? null;
+  const repositoryCount = repositoriesQuery.data?.length ?? 0;
+  const activeTaskCount = tasksQuery.data?.filter((task) => task.status !== "archived").length ?? 0;
+  const currentSnapshot = snapshotQuery.data ?? null;
+  const visibleCommits =
+    taskWorkspaceQuery.data?.recentCommits ?? currentSnapshot?.recentCommits ?? [];
+  const workspacePending =
+    stageMutation.isPending ||
+    unstageMutation.isPending ||
+    discardMutation.isPending ||
+    commitMutation.isPending ||
+    fetchMutation.isPending ||
+    pullMutation.isPending ||
+    pushMutation.isPending ||
+    taskDiffQuery.isFetching ||
+    taskWorkspaceQuery.isFetching;
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand-block">
-          <span className="eyebrow">GitWharf</span>
-          <h1>Repository control for parallel work</h1>
-          <p>{headerStatus}</p>
-        </div>
-        <RepoRegistrationForm
-          onSubmit={async (path) => {
-            await registerMutation.mutateAsync(path);
-          }}
-          pending={registerMutation.isPending}
-        />
-        <RepositoryList
-          repositories={repositoriesQuery.data ?? []}
-          selectedId={selectedRepositoryId}
-          onSelect={setSelectedRepositoryId}
-        />
-        <TaskList
-          tasks={tasksQuery.data ?? []}
-          selectedTaskId={selectedTaskId}
-          onSelect={setSelectedTaskId}
-          pending={archiveTaskMutation.isPending || reopenTaskMutation.isPending}
-          onArchive={async (taskId) => {
-            await archiveTaskMutation.mutateAsync({ taskId });
-          }}
-          onReopen={async (taskId) => {
-            await reopenTaskMutation.mutateAsync({ taskId });
-          }}
-        />
-      </aside>
-      <main className="main-pane">
+    <div className="app-frame">
+      <div className="app-shell">
+        <aside className="sidebar">
+          <div className="brand-block">
+            <span className="eyebrow">GitWharf</span>
+            <h1>Modern Git desktop, built for parallel work</h1>
+            <p>{headerStatus}</p>
+          </div>
+          <div className="sidebar-summary">
+            <div className="sidebar-summary-card">
+              <span>Repositories</span>
+              <strong>{repositoryCount}</strong>
+            </div>
+            <div className="sidebar-summary-card">
+              <span>Active Tasks</span>
+              <strong>{activeTaskCount}</strong>
+            </div>
+            <div className="sidebar-summary-card">
+              <span>Current Branch</span>
+              <strong>{selectedTask?.branchName ?? currentSnapshot?.repository.headBranch ?? "none"}</strong>
+            </div>
+          </div>
+          <RepositoryList
+            repositories={repositoriesQuery.data ?? []}
+            selectedId={selectedRepositoryId}
+            onSelect={setSelectedRepositoryId}
+          />
+          <TaskList
+            tasks={tasksQuery.data ?? []}
+            selectedTaskId={selectedTaskId}
+            onSelect={setSelectedTaskId}
+            pending={archiveTaskMutation.isPending || reopenTaskMutation.isPending}
+            onArchive={async (taskId) => {
+              await archiveTaskMutation.mutateAsync({ taskId });
+            }}
+            onReopen={async (taskId) => {
+              await reopenTaskMutation.mutateAsync({ taskId });
+            }}
+          />
+        </aside>
+        <main className="main-pane">
         <div className="page-header">
           <div>
-            <span className="eyebrow">Milestone 2</span>
-            <h2>Repository and task worktree flow</h2>
+            <span className="eyebrow">Desktop Preview</span>
+            <h2>Windowed workspace with clear Git actions</h2>
+            <p className="page-subtitle">
+              Keep diffs, commits, pushes, repository context, and account switching one click away.
+            </p>
           </div>
-          {snapshotQuery.isFetching ? <span className="status-pill">Refreshing…</span> : null}
+          <div className="header-actions">
+            {snapshotQuery.isFetching ? <span className="status-pill">Refreshing…</span> : null}
+            <button
+              className={activeView === "workspace" ? "tab-button tab-button-active" : "tab-button"}
+              onClick={() => setActiveView("workspace")}
+              type="button"
+            >
+              Workspace
+            </button>
+            <button
+              className={activeView === "repository" ? "tab-button tab-button-active" : "tab-button"}
+              onClick={() => setActiveView("repository")}
+              type="button"
+            >
+              Repository
+            </button>
+            <button
+              className={activeView === "accounts" ? "tab-button tab-button-active" : "tab-button"}
+              onClick={() => setActiveView("accounts")}
+              type="button"
+            >
+              Accounts
+            </button>
+            <button
+              className={activeView === "settings" ? "tab-button tab-button-active" : "tab-button"}
+              onClick={() => setActiveView("settings")}
+              type="button"
+            >
+              Settings
+            </button>
+          </div>
         </div>
         {registerMutation.isError ? (
           <div className="error-banner">
@@ -542,262 +603,361 @@ export function App() {
             {(pushMutation.error as Error).message}
           </div>
         ) : null}
-        <SettingsPanel
-          settings={settingsQuery.data ?? null}
-          pending={updateSettingsMutation.isPending}
-          onSave={async (input) => {
-            await updateSettingsMutation.mutateAsync(input);
-          }}
-        />
-        <GitHubAccountsPanel
-          authState={githubAuthQuery.data ?? null}
-          deviceFlow={deviceFlow}
-          pollResult={deviceFlowPollResult}
-          pending={
-            setGitHubClientIdMutation.isPending ||
-            startGitHubLoginMutation.isPending ||
-            pollGitHubLoginMutation.isPending ||
-            setActiveGitHubAccountMutation.isPending ||
-            removeGitHubAccountMutation.isPending ||
-            openExternalUrlMutation.isPending
-          }
-          onSaveClientId={async (clientId) => {
-            await setGitHubClientIdMutation.mutateAsync({ clientId });
-          }}
-          onStartLogin={async () => {
-            await startGitHubLoginMutation.mutateAsync();
-          }}
-          onPollLogin={async () => {
-            if (!deviceFlow) {
-              return;
-            }
+        {activeView === "workspace" ? (
+          <>
+            <div className="hero-strip">
+              <div className="hero-card">
+                <span>Selected Repository</span>
+                <strong>{currentSnapshot?.repository.displayName ?? "None selected"}</strong>
+                <p>{currentSnapshot?.repository.path ?? "Choose a repository from the left rail."}</p>
+              </div>
+              <div className="hero-card">
+                <span>Selected Task</span>
+                <strong>{selectedTask?.title ?? "No task selected"}</strong>
+                <p>{selectedTask?.branchName ?? "Pick or create a task to start working."}</p>
+              </div>
+              <div className="hero-card">
+                <span>Remote Actions</span>
+                <p>Fetch, pull, push, diff review, and commit are grouped below in one workspace.</p>
+              </div>
+            </div>
+            <div className="workspace-grid">
+              <div className="workspace-column workspace-column-wide">
+                <RemoteActionsPanel
+                  hasRepository={Boolean(selectedRepositoryId)}
+                  hasTask={Boolean(selectedTaskId)}
+                  pending={fetchMutation.isPending || pullMutation.isPending || pushMutation.isPending}
+                  onFetch={async () => {
+                    if (!selectedRepositoryId) {
+                      return;
+                    }
 
-            const result = await pollGitHubLoginMutation.mutateAsync({
-              deviceCode: deviceFlow.deviceCode
-            });
+                    await fetchMutation.mutateAsync(selectedRepositoryId);
+                  }}
+                  onPull={async () => {
+                    if (!selectedTaskId) {
+                      return;
+                    }
 
-            if (result.status === "authorized" || result.status === "expired" || result.status === "denied") {
-              setDeviceFlow(null);
-            }
-          }}
-          onOpenVerificationUrl={async (url) => {
-            await openExternalUrlMutation.mutateAsync(url);
-          }}
-          onActivateAccount={async (accountId) => {
-            await setActiveGitHubAccountMutation.mutateAsync({ accountId });
-          }}
-          onRemoveAccount={async (accountId) => {
-            await removeGitHubAccountMutation.mutateAsync({ accountId });
-          }}
-        />
-        <BranchCreationForm
-          baseRef={snapshotQuery.data?.repository.headBranch ?? null}
-          disabled={!selectedRepositoryId || createBranchMutation.isPending}
-          onSubmit={async ({ branchName, baseRef, checkout }) => {
-            if (!selectedRepositoryId) {
-              return;
-            }
+                    await pullMutation.mutateAsync(selectedTaskId);
+                  }}
+                  onPush={async () => {
+                    if (!selectedTaskId) {
+                      return;
+                    }
 
-            await createBranchMutation.mutateAsync({
-              repositoryId: selectedRepositoryId,
-              branchName,
-              baseRef,
-              checkout
-            });
-          }}
-        />
-        <TaskCreationForm
-          baseBranch={snapshotQuery.data?.repository.headBranch ?? null}
-          disabled={!selectedRepositoryId || createTaskMutation.isPending}
-          onSubmit={async ({ title, baseBranch, branchName }) => {
-            if (!selectedRepositoryId) {
-              return;
-            }
+                    await pushMutation.mutateAsync(selectedTaskId);
+                  }}
+                />
+                <TaskChangesPanel
+                  snapshot={taskWorkspaceQuery.data ?? null}
+                  pending={workspacePending}
+                  selectedDiffPath={selectedDiffPath}
+                  diff={taskDiffQuery.data ?? null}
+                  onStage={async (path) => {
+                    if (!selectedTaskId) {
+                      return;
+                    }
 
-            await createTaskMutation.mutateAsync({
-              repositoryId: selectedRepositoryId,
-              title,
-              baseBranch,
-              branchName
-            });
-          }}
-        />
-        <RemoteActionsPanel
-          hasRepository={Boolean(selectedRepositoryId)}
-          hasTask={Boolean(selectedTaskId)}
-          pending={
-            fetchMutation.isPending ||
-            pullMutation.isPending ||
-            pushMutation.isPending
-          }
-          onFetch={async () => {
-            if (!selectedRepositoryId) {
-              return;
-            }
+                    await stageMutation.mutateAsync({
+                      taskId: selectedTaskId,
+                      paths: [path]
+                    });
+                  }}
+                  onUnstage={async (path) => {
+                    if (!selectedTaskId) {
+                      return;
+                    }
 
-            await fetchMutation.mutateAsync(selectedRepositoryId);
-          }}
-          onPull={async () => {
-            if (!selectedTaskId) {
-              return;
-            }
+                    await unstageMutation.mutateAsync({
+                      taskId: selectedTaskId,
+                      paths: [path]
+                    });
+                  }}
+                  onDiscard={async (path) => {
+                    if (!selectedTaskId) {
+                      return;
+                    }
 
-            await pullMutation.mutateAsync(selectedTaskId);
-          }}
-          onPush={async () => {
-            if (!selectedTaskId) {
-              return;
-            }
+                    if (!window.confirm(`Discard changes for ${path}?`)) {
+                      return;
+                    }
 
-            await pushMutation.mutateAsync(selectedTaskId);
-          }}
-        />
-        <TaskDetail
-          task={selectedTask}
-          openPending={openTaskMutation.isPending}
-          openEditorPending={openTaskInEditorMutation.isPending}
-          onOpenWorktree={async () => {
-            if (!selectedTaskId) {
-              return;
-            }
+                    await discardMutation.mutateAsync({
+                      taskId: selectedTaskId,
+                      paths: [path]
+                    });
+                  }}
+                  onCommit={async (message) => {
+                    if (!selectedTaskId) {
+                      return;
+                    }
 
-            await openTaskMutation.mutateAsync(selectedTaskId);
-          }}
-          onOpenInEditor={async () => {
-            if (!selectedTaskId) {
-              return;
-            }
+                    await commitMutation.mutateAsync({
+                      taskId: selectedTaskId,
+                      message
+                    });
+                  }}
+                  onSelectDiff={(path) => {
+                    setSelectedDiffPath(path);
+                  }}
+                />
+              </div>
+              <div className="workspace-column">
+                <TaskDetail
+                  task={selectedTask}
+                  openPending={openTaskMutation.isPending}
+                  openEditorPending={openTaskInEditorMutation.isPending}
+                  onOpenWorktree={async () => {
+                    if (!selectedTaskId) {
+                      return;
+                    }
 
-            await openTaskInEditorMutation.mutateAsync(selectedTaskId);
-          }}
-        />
-        <PullRequestPanel
-          link={taskPullRequestQuery.data ?? null}
-          loading={taskPullRequestQuery.isFetching}
-          activeAccount={activeGitHubAccount}
-          openPending={openExternalUrlMutation.isPending}
-          onOpenCompareUrl={async (url) => {
-            await openExternalUrlMutation.mutateAsync(url);
-          }}
-        />
-        <TaskChangesPanel
-          snapshot={taskWorkspaceQuery.data ?? null}
-          pending={
-            stageMutation.isPending ||
-            unstageMutation.isPending ||
-            discardMutation.isPending ||
-            commitMutation.isPending ||
-            fetchMutation.isPending ||
-            pullMutation.isPending ||
-            pushMutation.isPending ||
-            taskDiffQuery.isFetching ||
-            taskWorkspaceQuery.isFetching
-          }
-          selectedDiffPath={selectedDiffPath}
-          diff={taskDiffQuery.data ?? null}
-          onStage={async (path) => {
-            if (!selectedTaskId) {
-              return;
-            }
+                    await openTaskMutation.mutateAsync(selectedTaskId);
+                  }}
+                  onOpenInEditor={async () => {
+                    if (!selectedTaskId) {
+                      return;
+                    }
 
-            await stageMutation.mutateAsync({
-              taskId: selectedTaskId,
-              paths: [path]
-            });
-          }}
-          onUnstage={async (path) => {
-            if (!selectedTaskId) {
-              return;
-            }
+                    await openTaskInEditorMutation.mutateAsync(selectedTaskId);
+                  }}
+                />
+                <PullRequestPanel
+                  link={taskPullRequestQuery.data ?? null}
+                  loading={taskPullRequestQuery.isFetching}
+                  activeAccount={activeGitHubAccount}
+                  openPending={openExternalUrlMutation.isPending}
+                  onOpenCompareUrl={async (url) => {
+                    await openExternalUrlMutation.mutateAsync(url);
+                  }}
+                />
+                <RecentCommitsPanel
+                  commits={visibleCommits}
+                  title="Recent Commits"
+                  subtitle={
+                    selectedTask
+                      ? "Latest commits for the selected task branch."
+                      : "Latest commits for the selected repository."
+                  }
+                />
+                <RepositoryDetail
+                  snapshot={snapshotQuery.data ?? null}
+                  tasks={tasksQuery.data ?? []}
+                  githubAccounts={githubAuthQuery.data?.accounts ?? []}
+                  branchSwitchPending={switchBranchMutation.isPending}
+                  openPending={openRepositoryMutation.isPending}
+                  openEditorPending={openRepositoryInEditorMutation.isPending}
+                  githubPreferencePending={setRepositoryGitHubAccountMutation.isPending}
+                  linkWorktreePending={linkExistingWorktreeMutation.isPending}
+                  onSwitchBranch={async (branchName) => {
+                    if (!selectedRepositoryId) {
+                      return;
+                    }
 
-            await unstageMutation.mutateAsync({
-              taskId: selectedTaskId,
-              paths: [path]
-            });
-          }}
-          onDiscard={async (path) => {
-            if (!selectedTaskId) {
-              return;
-            }
+                    await switchBranchMutation.mutateAsync({
+                      repositoryId: selectedRepositoryId,
+                      branchName
+                    });
+                  }}
+                  onOpenRepository={async () => {
+                    if (!selectedRepositoryId) {
+                      return;
+                    }
 
-            if (!window.confirm(`Discard changes for ${path}?`)) {
-              return;
-            }
+                    await openRepositoryMutation.mutateAsync(selectedRepositoryId);
+                  }}
+                  onOpenInEditor={async () => {
+                    if (!selectedRepositoryId) {
+                      return;
+                    }
 
-            await discardMutation.mutateAsync({
-              taskId: selectedTaskId,
-              paths: [path]
-            });
-          }}
-          onCommit={async (message) => {
-            if (!selectedTaskId) {
-              return;
-            }
+                    await openRepositoryInEditorMutation.mutateAsync(selectedRepositoryId);
+                  }}
+                  onSetPreferredGitHubAccount={async (accountId) => {
+                    if (!selectedRepositoryId) {
+                      return;
+                    }
 
-            await commitMutation.mutateAsync({
-              taskId: selectedTaskId,
-              message
-            });
-          }}
-          onSelectDiff={(path) => {
-            setSelectedDiffPath(path);
-          }}
-        />
-        <RepositoryDetail
-          snapshot={snapshotQuery.data ?? null}
-          tasks={tasksQuery.data ?? []}
-          githubAccounts={githubAuthQuery.data?.accounts ?? []}
-          branchSwitchPending={switchBranchMutation.isPending}
-          openPending={openRepositoryMutation.isPending}
-          openEditorPending={openRepositoryInEditorMutation.isPending}
-          githubPreferencePending={setRepositoryGitHubAccountMutation.isPending}
-          linkWorktreePending={linkExistingWorktreeMutation.isPending}
-          onSwitchBranch={async (branchName) => {
-            if (!selectedRepositoryId) {
-              return;
-            }
+                    await setRepositoryGitHubAccountMutation.mutateAsync({
+                      repositoryId: selectedRepositoryId,
+                      accountId
+                    });
+                  }}
+                  onLinkWorktree={async (worktreePath) => {
+                    if (!selectedRepositoryId) {
+                      return;
+                    }
 
-            await switchBranchMutation.mutateAsync({
-              repositoryId: selectedRepositoryId,
-              branchName
-            });
-          }}
-          onOpenRepository={async () => {
-            if (!selectedRepositoryId) {
-              return;
-            }
+                    await linkExistingWorktreeMutation.mutateAsync({
+                      repositoryId: selectedRepositoryId,
+                      worktreePath
+                    });
+                  }}
+                />
+              </div>
+            </div>
+          </>
+        ) : null}
+        {activeView === "repository" ? (
+          <div className="workspace-grid">
+            <div className="workspace-column">
+              <RepoRegistrationForm
+                onSubmit={async (path) => {
+                  await registerMutation.mutateAsync(path);
+                }}
+                pending={registerMutation.isPending}
+              />
+              <BranchCreationForm
+                baseRef={snapshotQuery.data?.repository.headBranch ?? null}
+                disabled={!selectedRepositoryId || createBranchMutation.isPending}
+                onSubmit={async ({ branchName, baseRef, checkout }) => {
+                  if (!selectedRepositoryId) {
+                    return;
+                  }
 
-            await openRepositoryMutation.mutateAsync(selectedRepositoryId);
-          }}
-          onOpenInEditor={async () => {
-            if (!selectedRepositoryId) {
-              return;
-            }
+                  await createBranchMutation.mutateAsync({
+                    repositoryId: selectedRepositoryId,
+                    branchName,
+                    baseRef,
+                    checkout
+                  });
+                }}
+              />
+              <TaskCreationForm
+                baseBranch={snapshotQuery.data?.repository.headBranch ?? null}
+                disabled={!selectedRepositoryId || createTaskMutation.isPending}
+                onSubmit={async ({ title, baseBranch, branchName }) => {
+                  if (!selectedRepositoryId) {
+                    return;
+                  }
 
-            await openRepositoryInEditorMutation.mutateAsync(selectedRepositoryId);
-          }}
-          onSetPreferredGitHubAccount={async (accountId) => {
-            if (!selectedRepositoryId) {
-              return;
-            }
+                  await createTaskMutation.mutateAsync({
+                    repositoryId: selectedRepositoryId,
+                    title,
+                    baseBranch,
+                    branchName
+                  });
+                }}
+              />
+            </div>
+            <div className="workspace-column workspace-column-wide">
+              <RepositoryDetail
+                snapshot={snapshotQuery.data ?? null}
+                tasks={tasksQuery.data ?? []}
+                githubAccounts={githubAuthQuery.data?.accounts ?? []}
+                branchSwitchPending={switchBranchMutation.isPending}
+                openPending={openRepositoryMutation.isPending}
+                openEditorPending={openRepositoryInEditorMutation.isPending}
+                githubPreferencePending={setRepositoryGitHubAccountMutation.isPending}
+                linkWorktreePending={linkExistingWorktreeMutation.isPending}
+                onSwitchBranch={async (branchName) => {
+                  if (!selectedRepositoryId) {
+                    return;
+                  }
 
-            await setRepositoryGitHubAccountMutation.mutateAsync({
-              repositoryId: selectedRepositoryId,
-              accountId
-            });
-          }}
-          onLinkWorktree={async (worktreePath) => {
-            if (!selectedRepositoryId) {
-              return;
-            }
+                  await switchBranchMutation.mutateAsync({
+                    repositoryId: selectedRepositoryId,
+                    branchName
+                  });
+                }}
+                onOpenRepository={async () => {
+                  if (!selectedRepositoryId) {
+                    return;
+                  }
 
-            await linkExistingWorktreeMutation.mutateAsync({
-              repositoryId: selectedRepositoryId,
-              worktreePath
-            });
-          }}
-        />
+                  await openRepositoryMutation.mutateAsync(selectedRepositoryId);
+                }}
+                onOpenInEditor={async () => {
+                  if (!selectedRepositoryId) {
+                    return;
+                  }
+
+                  await openRepositoryInEditorMutation.mutateAsync(selectedRepositoryId);
+                }}
+                onSetPreferredGitHubAccount={async (accountId) => {
+                  if (!selectedRepositoryId) {
+                    return;
+                  }
+
+                  await setRepositoryGitHubAccountMutation.mutateAsync({
+                    repositoryId: selectedRepositoryId,
+                    accountId
+                  });
+                }}
+                onLinkWorktree={async (worktreePath) => {
+                  if (!selectedRepositoryId) {
+                    return;
+                  }
+
+                  await linkExistingWorktreeMutation.mutateAsync({
+                    repositoryId: selectedRepositoryId,
+                    worktreePath
+                  });
+                }}
+              />
+              <RecentCommitsPanel
+                commits={currentSnapshot?.recentCommits ?? []}
+                title="Repository History"
+                subtitle="Latest commits on the selected repository worktree."
+              />
+            </div>
+          </div>
+        ) : null}
+        {activeView === "accounts" ? (
+          <GitHubAccountsPanel
+            authState={githubAuthQuery.data ?? null}
+            deviceFlow={deviceFlow}
+            pollResult={deviceFlowPollResult}
+            pending={
+              setGitHubClientIdMutation.isPending ||
+              startGitHubLoginMutation.isPending ||
+              pollGitHubLoginMutation.isPending ||
+              setActiveGitHubAccountMutation.isPending ||
+              removeGitHubAccountMutation.isPending ||
+              openExternalUrlMutation.isPending
+            }
+            onSaveClientId={async (clientId) => {
+              await setGitHubClientIdMutation.mutateAsync({ clientId });
+            }}
+            onStartLogin={async () => {
+              await startGitHubLoginMutation.mutateAsync();
+            }}
+            onPollLogin={async () => {
+              if (!deviceFlow) {
+                return;
+              }
+
+              const result = await pollGitHubLoginMutation.mutateAsync({
+                deviceCode: deviceFlow.deviceCode
+              });
+
+              if (result.status === "authorized" || result.status === "expired" || result.status === "denied") {
+                setDeviceFlow(null);
+              }
+            }}
+            onOpenVerificationUrl={async (url) => {
+              await openExternalUrlMutation.mutateAsync(url);
+            }}
+            onActivateAccount={async (accountId) => {
+              await setActiveGitHubAccountMutation.mutateAsync({ accountId });
+            }}
+            onRemoveAccount={async (accountId) => {
+              await removeGitHubAccountMutation.mutateAsync({ accountId });
+            }}
+          />
+        ) : null}
+        {activeView === "settings" ? (
+          <SettingsPanel
+            settings={settingsQuery.data ?? null}
+            pending={updateSettingsMutation.isPending}
+            onSave={async (input) => {
+              await updateSettingsMutation.mutateAsync(input);
+            }}
+          />
+        ) : null}
       </main>
+      </div>
     </div>
   );
 }

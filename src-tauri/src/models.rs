@@ -67,6 +67,16 @@ pub struct InterruptedOperationState {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct CommitSummary {
+    pub id: String,
+    pub short_id: String,
+    pub author_name: String,
+    pub authored_date: String,
+    pub summary: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RepositorySnapshot {
     pub repository: RepositoryRecord,
     pub branches: Vec<BranchSummary>,
@@ -74,6 +84,7 @@ pub struct RepositorySnapshot {
     pub status: StatusSummary,
     pub branch_divergence: Option<BranchDivergence>,
     pub operation_state: Option<InterruptedOperationState>,
+    pub recent_commits: Vec<CommitSummary>,
     pub remotes: Vec<String>,
     pub github_context: Option<RepositoryGitHubContext>,
 }
@@ -125,6 +136,7 @@ pub struct TaskWorkspaceSnapshot {
     pub changes: Vec<ChangedFile>,
     pub branch_divergence: Option<BranchDivergence>,
     pub operation_state: Option<InterruptedOperationState>,
+    pub recent_commits: Vec<CommitSummary>,
 }
 
 #[derive(Debug, Clone, Serialize)]

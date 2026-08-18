@@ -130,6 +130,15 @@ function buildSnapshot(): RepositorySnapshot {
       kind: "rebase",
       conflictedFiles: ["src/App.tsx"]
     },
+    recentCommits: [
+      {
+        id: "commit-1",
+        shortId: "abc1234",
+        authorName: "Magonis",
+        authoredDate: "2026-08-18",
+        summary: "Add compact history panel"
+      }
+    ],
     remotes: ["origin"],
     githubContext: {
       originUrl: "git@github.com:Magonis77/GitWharf.git",

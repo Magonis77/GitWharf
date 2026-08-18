@@ -9,7 +9,7 @@ use thiserror::Error;
 use uuid::Uuid;
 
 use crate::models::{
-    BranchDivergence, BranchSummary, ChangedFile, FileDiff, GitBinaryStatus,
+    BranchDivergence, BranchSummary, ChangedFile, CommitSummary, FileDiff, GitBinaryStatus,
     InterruptedOperationState, PullRequestLink, RepositoryRecord, StatusSummary, TaskRecord,
     TaskWorkspaceSnapshot, WorktreeSummary,
 };
@@ -264,6 +264,26 @@ pub fn list_remotes(path: &Path) -> AppResult<Vec<String>> {
         .collect())
 }
 
+pub fn list_recent_commits(path: &Path, limit: usize) -> AppResult<Vec<CommitSummary>> {
+    let limit = limit.max(1).to_string();
+    let output = run_git_command(
+        Some(path),
+        &[
+            "log",
+            "--date=short",
+            "--pretty=format:%H|%h|%an|%ad|%s",
+            "-n",
+            &limit,
+        ],
+    )?;
+
+    Ok(output
+        .stdout
+        .lines()
+        .filter_map(parse_commit_summary_line)
+        .collect())
+}
+
 pub fn create_task_worktree(
     repository: &RepositoryRecord,
     title: &str,
@@ -428,6 +448,7 @@ pub fn get_task_workspace_snapshot(task: &TaskRecord) -> AppResult<TaskWorkspace
         changes: list_changed_files(&worktree_path)?,
         branch_divergence: read_branch_divergence(&worktree_path, default_base_branch.as_deref())?,
         operation_state: read_interrupted_operation(&worktree_path)?,
+        recent_commits: list_recent_commits(&worktree_path, 8)?,
     })
 }
 
@@ -699,6 +720,17 @@ fn parse_divergence_counts(output: &str) -> Option<(u32, u32)> {
     let ahead = parts.next()?.parse().ok()?;
     let behind = parts.next()?.parse().ok()?;
     Some((ahead, behind))
+}
+
+fn parse_commit_summary_line(line: &str) -> Option<CommitSummary> {
+    let mut parts = line.splitn(5, '|');
+    Some(CommitSummary {
+        id: parts.next()?.to_string(),
+        short_id: parts.next()?.to_string(),
+        author_name: parts.next()?.to_string(),
+        authored_date: parts.next()?.to_string(),
+        summary: parts.next()?.to_string(),
+    })
 }
 
 #[cfg(test)]

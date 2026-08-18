@@ -15,6 +15,7 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  padding: 20px;
 }
 
 button,
@@ -37,10 +38,27 @@ code {
   min-height: 100vh;
 }
 
+.app-frame {
+  min-height: calc(100vh - 40px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .app-shell {
+  width: min(1500px, 100%);
+  height: min(920px, calc(100vh - 40px));
   display: grid;
-  grid-template-columns: 400px 1fr;
-  min-height: 100vh;
+  grid-template-columns: 360px minmax(0, 1fr);
+  border-radius: 28px;
+  overflow: hidden;
+  border: 1px solid rgba(157, 189, 172, 0.14);
+  background:
+    linear-gradient(180deg, rgba(13, 20, 18, 0.96), rgba(11, 18, 16, 0.95)),
+    rgba(11, 18, 16, 0.95);
+  box-shadow:
+    0 36px 90px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
 
 .sidebar {
@@ -49,7 +67,10 @@ code {
   display: flex;
   flex-direction: column;
   gap: 18px;
-  background: rgba(7, 11, 10, 0.55);
+  overflow: auto;
+  background:
+    radial-gradient(circle at top, rgba(70, 145, 115, 0.16), transparent 40%),
+    rgba(7, 11, 10, 0.68);
   backdrop-filter: blur(12px);
 }
 
@@ -80,12 +101,16 @@ code {
   display: flex;
   flex-direction: column;
   gap: 20px;
+  overflow: auto;
 }
 
 .page-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
+  gap: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(166, 203, 186, 0.08);
 }
 
 .panel {
@@ -102,6 +127,147 @@ code {
   align-items: flex-start;
   gap: 12px;
   margin-bottom: 14px;
+}
+
+.page-subtitle {
+  margin: 8px 0 0;
+  color: #9bb2a8;
+  max-width: 620px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.tab-button {
+  border: 1px solid rgba(160, 198, 181, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  color: #c4d6cd;
+  border-radius: 999px;
+  padding: 10px 16px;
+}
+
+.tab-button-active {
+  background: linear-gradient(135deg, rgba(123, 224, 182, 0.26), rgba(72, 149, 114, 0.28));
+  color: #f0fff7;
+  border-color: rgba(123, 224, 182, 0.28);
+}
+
+.sidebar-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sidebar-summary-card {
+  padding: 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(160, 198, 181, 0.08);
+}
+
+.sidebar-summary-card span,
+.hero-card span {
+  display: block;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #85c9ab;
+  margin-bottom: 6px;
+}
+
+.sidebar-summary-card strong {
+  display: block;
+  font-size: 1.05rem;
+}
+
+.hero-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.hero-card {
+  padding: 18px;
+  border-radius: 20px;
+  background:
+    linear-gradient(180deg, rgba(30, 50, 43, 0.56), rgba(16, 24, 22, 0.92)),
+    rgba(15, 21, 19, 0.9);
+  border: 1px solid rgba(116, 182, 150, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.hero-card strong {
+  display: block;
+  font-size: 1.2rem;
+  margin-bottom: 8px;
+}
+
+.hero-card p {
+  margin: 0;
+  color: #a2b8ae;
+  word-break: break-word;
+}
+
+.workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.95fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.workspace-column {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.workspace-column-wide {
+  min-width: 0;
+}
+
+.commit-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid rgba(160, 198, 181, 0.08);
+}
+
+.commit-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.commit-row:last-child {
+  padding-bottom: 0;
+}
+
+.commit-row-main {
+  min-width: 0;
+}
+
+.commit-row-main strong,
+.commit-row-meta span {
+  display: block;
+}
+
+.commit-row-main strong {
+  margin-bottom: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.commit-row-meta {
+  text-align: right;
+  color: #99afa5;
+  white-space: nowrap;
 }
 
 .repo-form {
@@ -544,7 +710,19 @@ code {
 }
 
 @media (max-width: 1100px) {
+  body {
+    padding: 0;
+  }
+
+  .app-frame {
+    min-height: 100vh;
+  }
+
   .app-shell {
+    width: 100%;
+    height: auto;
+    min-height: 100vh;
+    border-radius: 0;
     grid-template-columns: 1fr;
   }
 
@@ -552,11 +730,20 @@ code {
   .detail-grid,
   .task-detail-grid,
   .diff-grid,
-  .pr-panel {
+  .pr-panel,
+  .hero-strip,
+  .workspace-grid,
+  .sidebar-summary {
     grid-template-columns: 1fr;
   }
 
   .stat-card-wide {
     grid-column: span 1;
+  }
+
+  .page-header,
+  .header-actions {
+    flex-direction: column;
+    align-items: stretch;
   }
 }

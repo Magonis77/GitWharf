@@ -49,6 +49,14 @@ export type InterruptedOperationState = {
   conflictedFiles: string[];
 };
 
+export type CommitSummary = {
+  id: string;
+  shortId: string;
+  authorName: string;
+  authoredDate: string;
+  summary: string;
+};
+
 export type RepositorySnapshot = {
   repository: RepositoryRecord;
   branches: BranchSummary[];
@@ -56,6 +64,7 @@ export type RepositorySnapshot = {
   status: StatusSummary;
   branchDivergence: BranchDivergence | null;
   operationState: InterruptedOperationState | null;
+  recentCommits: CommitSummary[];
   remotes: string[];
   githubContext: RepositoryGitHubContext | null;
 };
@@ -90,6 +99,7 @@ export type TaskWorkspaceSnapshot = {
   changes: ChangedFile[];
   branchDivergence: BranchDivergence | null;
   operationState: InterruptedOperationState | null;
+  recentCommits: CommitSummary[];
 };
 
 export type AppSettings = {

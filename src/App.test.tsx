@@ -112,6 +112,7 @@ describe("App", () => {
 
   it("runs the GitHub device flow from the app shell", async () => {
     renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: "Accounts" }));
 
     const startLoginButton = await screen.findByRole("button", { name: "Start GitHub Login" });
 
@@ -238,6 +239,7 @@ describe("App", () => {
   it("saves settings, links external worktrees, and opens editor actions", async () => {
     renderApp();
 
+    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
     fireEvent.change(await screen.findByPlaceholderText("/opt/homebrew/bin/git"), {
       target: { value: "/custom/git" }
     });
@@ -246,8 +248,10 @@ describe("App", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Save Settings" }));
 
+    fireEvent.click(screen.getByRole("button", { name: "Repository" }));
     fireEvent.click(await screen.findByRole("button", { name: "Link Task" }));
 
+    fireEvent.click(screen.getByRole("button", { name: "Workspace" }));
     const openInEditorButtons = await screen.findAllByRole("button", { name: "Open In Editor" });
     fireEvent.click(openInEditorButtons[0]);
     fireEvent.click(openInEditorButtons[1]);
@@ -496,6 +500,7 @@ function repositorySnapshots(): Record<string, RepositorySnapshot> {
         behind: 0
       },
       operationState: null,
+      recentCommits: recentCommits("main"),
       remotes: ["origin"],
       githubContext: {
         originUrl: "git@github.com:Magonis77/RepositoryAlpha.git",
@@ -544,6 +549,7 @@ function repositorySnapshots(): Record<string, RepositorySnapshot> {
         kind: "merge",
         conflictedFiles: ["src/conflict.ts"]
       },
+      recentCommits: recentCommits("develop"),
       remotes: ["origin"],
       githubContext: {
         originUrl: "git@github.com:Company/RepositoryBeta.git",
@@ -597,6 +603,7 @@ function taskWorkspaceSnapshots(): Record<string, TaskWorkspaceSnapshot> {
         behind: 0
       },
       operationState: null,
+      recentCommits: recentCommits("feature-alpha"),
       changes: [
         {
           path: "src/App.tsx",
@@ -608,6 +615,25 @@ function taskWorkspaceSnapshots(): Record<string, TaskWorkspaceSnapshot> {
       ]
     }
   };
+}
+
+function recentCommits(branchName: string) {
+  return [
+    {
+      id: `${branchName}-1`,
+      shortId: "abc1234",
+      authorName: "Magonis",
+      authoredDate: "2026-08-18",
+      summary: `Latest ${branchName} commit`
+    },
+    {
+      id: `${branchName}-2`,
+      shortId: "def5678",
+      authorName: "Magonis",
+      authoredDate: "2026-08-17",
+      summary: `Previous ${branchName} commit`
+    }
+  ];
 }
 
 function pullRequestLinks(): Record<string, PullRequestLink> {
