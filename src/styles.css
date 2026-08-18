@@ -475,6 +475,18 @@ code {
   padding: 18px;
 }
 
+.attention-banner {
+  margin: 16px 0;
+  border-radius: 16px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(234, 156, 97, 0.12);
+  border: 1px solid rgba(234, 156, 97, 0.28);
+  color: #ffd7b0;
+}
+
 .account-and-actions-row {
   display: flex;
   justify-content: space-between;
@@ -509,6 +521,10 @@ code {
 }
 
 .repository-account-field {
+  margin-top: 16px;
+}
+
+.branch-context-grid {
   margin-top: 16px;
 }
 

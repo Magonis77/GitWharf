@@ -51,11 +51,29 @@ pub struct StatusSummary {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct BranchDivergence {
+    pub current_branch: String,
+    pub target_branch: String,
+    pub ahead: u32,
+    pub behind: u32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InterruptedOperationState {
+    pub kind: String,
+    pub conflicted_files: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RepositorySnapshot {
     pub repository: RepositoryRecord,
     pub branches: Vec<BranchSummary>,
     pub worktrees: Vec<WorktreeSummary>,
     pub status: StatusSummary,
+    pub branch_divergence: Option<BranchDivergence>,
+    pub operation_state: Option<InterruptedOperationState>,
     pub remotes: Vec<String>,
     pub github_context: Option<RepositoryGitHubContext>,
 }
@@ -105,6 +123,8 @@ pub struct TaskWorkspaceSnapshot {
     pub task: TaskRecord,
     pub status: StatusSummary,
     pub changes: Vec<ChangedFile>,
+    pub branch_divergence: Option<BranchDivergence>,
+    pub operation_state: Option<InterruptedOperationState>,
 }
 
 #[derive(Debug, Clone, Serialize)]

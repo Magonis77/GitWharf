@@ -8,7 +8,8 @@ use crate::{
         create_task_worktree, detect_git_binary_status, discard_paths_for_task, fetch_repository,
         get_task_file_diff as build_task_file_diff,
         get_task_workspace_snapshot as build_task_workspace_snapshot, inspect_github_remote,
-        list_branches, list_remotes, list_worktrees, pull_task, push_task, read_status_summary,
+        list_branches, list_remotes, list_worktrees, pull_task, push_task,
+        read_branch_divergence, read_interrupted_operation, read_status_summary,
         stage_paths_for_task, switch_branch, unstage_paths_for_task,
     },
     github::remove_account,
@@ -79,6 +80,8 @@ pub fn get_repository_snapshot(
         branches: list_branches(&path).map_err(|error| error.to_string())?,
         worktrees: list_worktrees(&path).map_err(|error| error.to_string())?,
         status: read_status_summary(&path).map_err(|error| error.to_string())?,
+        branch_divergence: read_branch_divergence(&path, None).map_err(|error| error.to_string())?,
+        operation_state: read_interrupted_operation(&path).map_err(|error| error.to_string())?,
         remotes: list_remotes(&path).map_err(|error| error.to_string())?,
         github_context,
     })
@@ -428,6 +431,8 @@ pub fn set_repository_github_account_value(
         branches: list_branches(&path).map_err(|error| error.to_string())?,
         worktrees: list_worktrees(&path).map_err(|error| error.to_string())?,
         status: read_status_summary(&path).map_err(|error| error.to_string())?,
+        branch_divergence: read_branch_divergence(&path, None).map_err(|error| error.to_string())?,
+        operation_state: read_interrupted_operation(&path).map_err(|error| error.to_string())?,
         remotes: list_remotes(&path).map_err(|error| error.to_string())?,
         github_context,
     })

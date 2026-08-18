@@ -37,6 +37,15 @@ function fileStateLabel(change: ChangedFile): string {
   return "Changed";
 }
 
+function formatOperationKind(kind: string): string {
+  switch (kind) {
+    case "cherry-pick":
+      return "Cherry-pick";
+    default:
+      return kind.charAt(0).toUpperCase() + kind.slice(1);
+  }
+}
+
 export function TaskChangesPanel({
   snapshot,
   pending,
@@ -70,6 +79,36 @@ export function TaskChangesPanel({
         <div className="empty-state">Select a task to inspect and commit its worktree changes.</div>
       ) : (
         <>
+          {snapshot.operationState ? (
+            <div className="attention-banner">
+              <strong>{formatOperationKind(snapshot.operationState.kind)} in progress</strong>
+              <span>
+                {snapshot.operationState.conflictedFiles.length
+                  ? `${snapshot.operationState.conflictedFiles.length} conflicted file(s) must be resolved before continue or abort.`
+                  : "This worktree has an interrupted Git operation that needs attention."}
+              </span>
+            </div>
+          ) : null}
+          {snapshot.branchDivergence ? (
+            <div className="detail-grid branch-context-grid">
+              <div className="stat-card">
+                <span>Current Branch</span>
+                <strong>{snapshot.branchDivergence.currentBranch}</strong>
+              </div>
+              <div className="stat-card">
+                <span>Tracking</span>
+                <strong>{snapshot.branchDivergence.targetBranch}</strong>
+              </div>
+              <div className="stat-card">
+                <span>Ahead</span>
+                <strong>{snapshot.branchDivergence.ahead}</strong>
+              </div>
+              <div className="stat-card">
+                <span>Behind</span>
+                <strong>{snapshot.branchDivergence.behind}</strong>
+              </div>
+            </div>
+          ) : null}
           <div className="stats-grid task-status-grid">
             <div className="stat-card">
               <span>Staged</span>

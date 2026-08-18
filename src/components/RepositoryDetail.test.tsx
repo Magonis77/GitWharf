@@ -29,6 +29,9 @@ describe("RepositoryDetail", () => {
     expect(screen.getByText("GitHub Context")).toBeInTheDocument();
     expect(screen.getByText("Needs Switch")).toBeInTheDocument();
     expect(screen.getByText("Magonis77")).toBeInTheDocument();
+    expect(screen.getByText("Rebase in progress")).toBeInTheDocument();
+    expect(screen.getAllByText("origin/main").length).toBeGreaterThan(0);
+    expect(screen.getByText("Behind")).toBeInTheDocument();
 
     fireEvent.change(screen.getByRole("combobox"), {
       target: { value: "gh-personal" }
@@ -116,6 +119,16 @@ function buildSnapshot(): RepositorySnapshot {
       untracked: 0,
       conflicted: 0,
       isClean: false
+    },
+    branchDivergence: {
+      currentBranch: "main",
+      targetBranch: "origin/main",
+      ahead: 1,
+      behind: 2
+    },
+    operationState: {
+      kind: "rebase",
+      conflictedFiles: ["src/App.tsx"]
     },
     remotes: ["origin"],
     githubContext: {

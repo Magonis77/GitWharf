@@ -37,11 +37,25 @@ export type StatusSummary = {
   isClean: boolean;
 };
 
+export type BranchDivergence = {
+  currentBranch: string;
+  targetBranch: string;
+  ahead: number;
+  behind: number;
+};
+
+export type InterruptedOperationState = {
+  kind: string;
+  conflictedFiles: string[];
+};
+
 export type RepositorySnapshot = {
   repository: RepositoryRecord;
   branches: BranchSummary[];
   worktrees: WorktreeSummary[];
   status: StatusSummary;
+  branchDivergence: BranchDivergence | null;
+  operationState: InterruptedOperationState | null;
   remotes: string[];
   githubContext: RepositoryGitHubContext | null;
 };
@@ -74,6 +88,8 @@ export type TaskWorkspaceSnapshot = {
   task: TaskRecord;
   status: StatusSummary;
   changes: ChangedFile[];
+  branchDivergence: BranchDivergence | null;
+  operationState: InterruptedOperationState | null;
 };
 
 export type AppSettings = {

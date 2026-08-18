@@ -9,8 +9,9 @@ use thiserror::Error;
 use uuid::Uuid;
 
 use crate::models::{
-    BranchSummary, ChangedFile, FileDiff, GitBinaryStatus, PullRequestLink, RepositoryRecord,
-    StatusSummary, TaskRecord, TaskWorkspaceSnapshot, WorktreeSummary,
+    BranchDivergence, BranchSummary, ChangedFile, FileDiff, GitBinaryStatus,
+    InterruptedOperationState, PullRequestLink, RepositoryRecord, StatusSummary, TaskRecord,
+    TaskWorkspaceSnapshot, WorktreeSummary,
 };
 
 #[derive(Debug, Error)]
@@ -175,6 +176,82 @@ pub fn list_worktrees(path: &Path) -> AppResult<Vec<WorktreeSummary>> {
 pub fn read_status_summary(path: &Path) -> AppResult<StatusSummary> {
     let output = run_git_command(Some(path), &["status", "--porcelain"])?;
     Ok(parse_status_summary(&output.stdout))
+}
+
+pub fn read_branch_divergence(
+    path: &Path,
+    fallback_target: Option<&str>,
+) -> AppResult<Option<BranchDivergence>> {
+    let current_branch = run_git_command(Some(path), &["branch", "--show-current"])?
+        .stdout
+        .trim()
+        .to_string();
+    if current_branch.is_empty() {
+        return Ok(None);
+    }
+
+    let target_branch = current_branch_upstream(path, &current_branch)?.or_else(|| {
+        fallback_target
+            .map(str::trim)
+            .filter(|target| !target.is_empty() && *target != current_branch)
+            .map(str::to_string)
+    });
+
+    let Some(target_branch) = target_branch else {
+        return Ok(None);
+    };
+
+    let output = run_git_command(
+        Some(path),
+        &[
+            "rev-list",
+            "--left-right",
+            "--count",
+            &format!("{current_branch}...{target_branch}"),
+        ],
+    )?;
+    let Some((ahead, behind)) = parse_divergence_counts(&output.stdout) else {
+        return Ok(None);
+    };
+
+    Ok(Some(BranchDivergence {
+        current_branch,
+        target_branch,
+        ahead,
+        behind,
+    }))
+}
+
+pub fn read_interrupted_operation(path: &Path) -> AppResult<Option<InterruptedOperationState>> {
+    let git_dir_output = run_git_command(Some(path), &["rev-parse", "--git-dir"])?;
+    let git_dir = resolve_git_dir(path, git_dir_output.stdout.trim());
+
+    let kind = if git_dir.join("MERGE_HEAD").exists() {
+        Some("merge")
+    } else if git_dir.join("rebase-merge").exists() || git_dir.join("rebase-apply").exists() {
+        Some("rebase")
+    } else if git_dir.join("CHERRY_PICK_HEAD").exists() {
+        Some("cherry-pick")
+    } else if git_dir.join("REVERT_HEAD").exists() {
+        Some("revert")
+    } else {
+        None
+    };
+
+    let Some(kind) = kind else {
+        return Ok(None);
+    };
+
+    let conflicted_files = list_changed_files(path)?
+        .into_iter()
+        .filter(|change| change.is_conflicted)
+        .map(|change| change.path)
+        .collect();
+
+    Ok(Some(InterruptedOperationState {
+        kind: kind.to_string(),
+        conflicted_files,
+    }))
 }
 
 pub fn list_remotes(path: &Path) -> AppResult<Vec<String>> {
@@ -343,11 +420,14 @@ pub fn switch_branch(repository: &RepositoryRecord, branch_name: &str) -> AppRes
 
 pub fn get_task_workspace_snapshot(task: &TaskRecord) -> AppResult<TaskWorkspaceSnapshot> {
     let worktree_path = PathBuf::from(&task.worktree_path);
+    let default_base_branch = detect_default_base_branch(&worktree_path)?;
 
     Ok(TaskWorkspaceSnapshot {
         task: task.clone(),
         status: read_status_summary(&worktree_path)?,
         changes: list_changed_files(&worktree_path)?,
+        branch_divergence: read_branch_divergence(&worktree_path, default_base_branch.as_deref())?,
+        operation_state: read_interrupted_operation(&worktree_path)?,
     })
 }
 
@@ -614,6 +694,13 @@ fn parse_changed_files(output: &str) -> Vec<ChangedFile> {
     changes
 }
 
+fn parse_divergence_counts(output: &str) -> Option<(u32, u32)> {
+    let mut parts = output.split_whitespace();
+    let ahead = parts.next()?.parse().ok()?;
+    let behind = parts.next()?.parse().ok()?;
+    Some((ahead, behind))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -676,6 +763,12 @@ mod tests {
         assert_eq!(changes[1].unstaged_code, "M");
         assert!(changes[2].is_untracked);
         assert!(changes[3].is_conflicted);
+    }
+
+    #[test]
+    fn parse_divergence_counts_reads_ahead_and_behind() {
+        assert_eq!(parse_divergence_counts("3\t1\n"), Some((3, 1)));
+        assert_eq!(parse_divergence_counts(""), None);
     }
 
     #[test]
@@ -807,6 +900,63 @@ mod tests {
     }
 
     #[test]
+    fn read_branch_divergence_reports_counts_against_fallback_target() {
+        let repo_dir = make_temp_dir("branch-divergence");
+        init_git_repo(&repo_dir);
+        write_file(&repo_dir.join("README.md"), "hello\n");
+        git(&repo_dir, &["add", "README.md"]);
+        git(&repo_dir, &["commit", "-m", "initial"]);
+        git(&repo_dir, &["switch", "-c", "feature/divergence"]);
+        write_file(&repo_dir.join("feature.txt"), "feature\n");
+        git(&repo_dir, &["add", "feature.txt"]);
+        git(&repo_dir, &["commit", "-m", "feature"]);
+
+        let divergence = read_branch_divergence(&repo_dir, Some("main"))
+            .expect("divergence should read")
+            .expect("divergence should exist");
+
+        assert_eq!(divergence.current_branch, "feature/divergence");
+        assert_eq!(divergence.target_branch, "main");
+        assert_eq!(divergence.ahead, 1);
+        assert_eq!(divergence.behind, 0);
+
+        fs::remove_dir_all(repo_dir).ok();
+    }
+
+    #[test]
+    fn read_interrupted_operation_detects_merge_conflicts() {
+        let repo_dir = make_temp_dir("merge-conflict");
+        init_git_repo(&repo_dir);
+        write_file(&repo_dir.join("shared.txt"), "base\n");
+        git(&repo_dir, &["add", "shared.txt"]);
+        git(&repo_dir, &["commit", "-m", "initial"]);
+
+        git(&repo_dir, &["switch", "-c", "feature/conflict"]);
+        write_file(&repo_dir.join("shared.txt"), "feature\n");
+        git(&repo_dir, &["commit", "-am", "feature change"]);
+
+        git(&repo_dir, &["switch", "main"]);
+        write_file(&repo_dir.join("shared.txt"), "main\n");
+        git(&repo_dir, &["commit", "-am", "main change"]);
+
+        let output = Command::new("git")
+            .args(["merge", "feature/conflict"])
+            .current_dir(&repo_dir)
+            .output()
+            .expect("merge should run");
+        assert!(!output.status.success());
+
+        let operation = read_interrupted_operation(&repo_dir)
+            .expect("operation should read")
+            .expect("operation should exist");
+
+        assert_eq!(operation.kind, "merge");
+        assert_eq!(operation.conflicted_files, vec!["shared.txt".to_string()]);
+
+        fs::remove_dir_all(repo_dir).ok();
+    }
+
+    #[test]
     fn parse_github_repo_handles_common_remote_formats() {
         assert_eq!(
             parse_github_repo("git@github.com:Magonis77/GitWharf.git").as_deref(),
@@ -925,6 +1075,23 @@ fn branch_has_upstream(path: &Path, branch_name: &str) -> AppResult<bool> {
     Ok(output.status.success())
 }
 
+fn current_branch_upstream(path: &Path, branch_name: &str) -> AppResult<Option<String>> {
+    let output = Command::new(resolve_git_binary())
+        .args([
+            "rev-parse",
+            "--abbrev-ref",
+            &format!("{branch_name}@{{upstream}}"),
+        ])
+        .current_dir(path)
+        .output()?;
+
+    if !output.status.success() {
+        return Ok(None);
+    }
+
+    Ok(empty_to_none(String::from_utf8_lossy(&output.stdout).trim()))
+}
+
 fn detect_default_base_branch(path: &Path) -> AppResult<Option<String>> {
     match run_git_command(Some(path), &["symbolic-ref", "refs/remotes/origin/HEAD"]) {
         Ok(output) => Ok(output
@@ -933,6 +1100,15 @@ fn detect_default_base_branch(path: &Path) -> AppResult<Option<String>> {
             .strip_prefix("refs/remotes/origin/")
             .map(str::to_string)),
         Err(_) => Ok(None),
+    }
+}
+
+fn resolve_git_dir(path: &Path, git_dir_output: &str) -> PathBuf {
+    let git_dir = PathBuf::from(git_dir_output);
+    if git_dir.is_absolute() {
+        git_dir
+    } else {
+        path.join(git_dir)
     }
 }
 

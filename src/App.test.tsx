@@ -489,6 +489,13 @@ function repositorySnapshots(): Record<string, RepositorySnapshot> {
         conflicted: 0,
         isClean: true
       },
+      branchDivergence: {
+        currentBranch: "main",
+        targetBranch: "origin/main",
+        ahead: 0,
+        behind: 0
+      },
+      operationState: null,
       remotes: ["origin"],
       githubContext: {
         originUrl: "git@github.com:Magonis77/RepositoryAlpha.git",
@@ -526,6 +533,16 @@ function repositorySnapshots(): Record<string, RepositorySnapshot> {
         untracked: 0,
         conflicted: 0,
         isClean: false
+      },
+      branchDivergence: {
+        currentBranch: "develop",
+        targetBranch: "origin/develop",
+        ahead: 2,
+        behind: 1
+      },
+      operationState: {
+        kind: "merge",
+        conflictedFiles: ["src/conflict.ts"]
       },
       remotes: ["origin"],
       githubContext: {
@@ -573,6 +590,13 @@ function taskWorkspaceSnapshots(): Record<string, TaskWorkspaceSnapshot> {
         conflicted: 0,
         isClean: false
       },
+      branchDivergence: {
+        currentBranch: "feature-alpha",
+        targetBranch: "main",
+        ahead: 1,
+        behind: 0
+      },
+      operationState: null,
       changes: [
         {
           path: "src/App.tsx",

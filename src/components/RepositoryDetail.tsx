@@ -71,6 +71,16 @@ export function RepositoryDetail({
             </div>
           </div>
         </div>
+        {snapshot.operationState ? (
+          <div className="attention-banner">
+            <strong>{formatOperationKind(snapshot.operationState.kind)} in progress</strong>
+            <span>
+              {snapshot.operationState.conflictedFiles.length
+                ? `${snapshot.operationState.conflictedFiles.length} conflicted file(s) need resolution before continuing.`
+                : "Resolve the interrupted Git operation before treating this worktree as normal."}
+            </span>
+          </div>
+        ) : null}
         <div className="stats-grid">
           <div className="stat-card">
             <span>Staged</span>
@@ -89,6 +99,26 @@ export function RepositoryDetail({
             <strong>{snapshot.status.conflicted}</strong>
           </div>
         </div>
+        {snapshot.branchDivergence ? (
+          <div className="detail-grid branch-context-grid">
+            <div className="stat-card">
+              <span>Current Branch</span>
+              <strong>{snapshot.branchDivergence.currentBranch}</strong>
+            </div>
+            <div className="stat-card">
+              <span>Tracking</span>
+              <strong>{snapshot.branchDivergence.targetBranch}</strong>
+            </div>
+            <div className="stat-card">
+              <span>Ahead</span>
+              <strong>{snapshot.branchDivergence.ahead}</strong>
+            </div>
+            <div className="stat-card">
+              <span>Behind</span>
+              <strong>{snapshot.branchDivergence.behind}</strong>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       {snapshot.githubContext ? (
@@ -246,5 +276,14 @@ function formatGitHubContextStatus(status: string): string {
       return "No Active Account";
     default:
       return status;
+  }
+}
+
+function formatOperationKind(kind: string): string {
+  switch (kind) {
+    case "cherry-pick":
+      return "Cherry-pick";
+    default:
+      return kind.charAt(0).toUpperCase() + kind.slice(1);
   }
 }
