@@ -624,6 +624,8 @@ function recentCommits(branchName: string) {
       shortId: "abc1234",
       authorName: "Magonis",
       authoredDate: "2026-08-18",
+      refs: [branchName, `origin/${branchName}`],
+      isHead: true,
       summary: `Latest ${branchName} commit`
     },
     {
@@ -631,6 +633,8 @@ function recentCommits(branchName: string) {
       shortId: "def5678",
       authorName: "Magonis",
       authoredDate: "2026-08-17",
+      refs: [`origin/${branchName}`],
+      isHead: false,
       summary: `Previous ${branchName} commit`
     }
   ];

@@ -72,6 +72,8 @@ pub struct CommitSummary {
     pub short_id: String,
     pub author_name: String,
     pub authored_date: String,
+    pub refs: Vec<String>,
+    pub is_head: bool,
     pub summary: String,
 }
 

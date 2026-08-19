@@ -136,6 +136,8 @@ function buildSnapshot(): RepositorySnapshot {
         shortId: "abc1234",
         authorName: "Magonis",
         authoredDate: "2026-08-18",
+        refs: ["main", "origin/main"],
+        isHead: true,
         summary: "Add compact history panel"
       }
     ],

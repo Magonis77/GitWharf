@@ -271,7 +271,8 @@ pub fn list_recent_commits(path: &Path, limit: usize) -> AppResult<Vec<CommitSum
         &[
             "log",
             "--date=short",
-            "--pretty=format:%H|%h|%an|%ad|%s",
+            "--decorate=short",
+            "--pretty=format:%H|%h|%an|%ad|%D|%s",
             "-n",
             &limit,
         ],
@@ -723,14 +724,50 @@ fn parse_divergence_counts(output: &str) -> Option<(u32, u32)> {
 }
 
 fn parse_commit_summary_line(line: &str) -> Option<CommitSummary> {
-    let mut parts = line.splitn(5, '|');
+    let mut parts = line.splitn(6, '|');
+    let id = parts.next()?.to_string();
+    let short_id = parts.next()?.to_string();
+    let author_name = parts.next()?.to_string();
+    let authored_date = parts.next()?.to_string();
+    let decorations = parts.next().unwrap_or_default();
+    let (refs, is_head) = parse_commit_refs(decorations);
+    let summary = parts.next()?.to_string();
+
     Some(CommitSummary {
-        id: parts.next()?.to_string(),
-        short_id: parts.next()?.to_string(),
-        author_name: parts.next()?.to_string(),
-        authored_date: parts.next()?.to_string(),
-        summary: parts.next()?.to_string(),
+        id,
+        short_id,
+        author_name,
+        authored_date,
+        refs,
+        is_head,
+        summary,
     })
+}
+
+fn parse_commit_refs(value: &str) -> (Vec<String>, bool) {
+    let mut refs = Vec::new();
+    let mut is_head = false;
+
+    for token in value
+        .split(',')
+        .map(str::trim)
+        .filter(|token| !token.is_empty())
+    {
+        if let Some(branch_name) = token.strip_prefix("HEAD -> ") {
+            is_head = true;
+            refs.push(branch_name.to_string());
+            continue;
+        }
+
+        if let Some(tag_name) = token.strip_prefix("tag: ") {
+            refs.push(tag_name.to_string());
+            continue;
+        }
+
+        refs.push(token.to_string());
+    }
+
+    (refs, is_head)
 }
 
 #[cfg(test)]
@@ -801,6 +838,19 @@ mod tests {
     fn parse_divergence_counts_reads_ahead_and_behind() {
         assert_eq!(parse_divergence_counts("3\t1\n"), Some((3, 1)));
         assert_eq!(parse_divergence_counts(""), None);
+    }
+
+    #[test]
+    fn parse_commit_summary_line_extracts_refs_and_head_state() {
+        let commit = parse_commit_summary_line(
+            "abc123|abc123|Magonis|2026-08-19|HEAD -> main, origin/main, tag: v0.1.0|Refine history panel",
+        )
+        .expect("commit should parse");
+
+        assert_eq!(commit.short_id, "abc123");
+        assert_eq!(commit.summary, "Refine history panel");
+        assert!(commit.is_head);
+        assert_eq!(commit.refs, vec!["main", "origin/main", "v0.1.0"]);
     }
 
     #[test]

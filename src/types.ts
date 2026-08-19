@@ -54,6 +54,8 @@ export type CommitSummary = {
   shortId: string;
   authorName: string;
   authoredDate: string;
+  refs: string[];
+  isHead: boolean;
   summary: string;
 };
 

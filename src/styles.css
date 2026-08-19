@@ -257,11 +257,56 @@ code {
   display: block;
 }
 
+.commit-graph-marker {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  width: 14px;
+  padding-top: 4px;
+}
+
+.commit-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(160, 198, 181, 0.35);
+  box-shadow: 0 0 0 3px rgba(160, 198, 181, 0.08);
+}
+
+.commit-dot-active {
+  background: #7be0b6;
+  box-shadow: 0 0 0 3px rgba(123, 224, 182, 0.16);
+}
+
 .commit-row-main strong {
   margin-bottom: 6px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.commit-ref-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.commit-ref-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  background: rgba(123, 224, 182, 0.1);
+  color: #bff1db;
+  border: 1px solid rgba(123, 224, 182, 0.16);
+}
+
+.commit-ref-head {
+  background: rgba(250, 196, 97, 0.12);
+  color: #ffd28f;
+  border-color: rgba(250, 196, 97, 0.18);
 }
 
 .commit-row-meta {
