@@ -350,6 +350,49 @@ code {
   margin-top: 16px;
 }
 
+.changes-workspace {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.4fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.changes-pane,
+.changes-detail-pane,
+.commit-sidebar,
+.commit-history-card {
+  min-width: 0;
+}
+
+.changes-pane-header h4 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.changes-pane-header p {
+  margin: 6px 0 0;
+  color: #97aca2;
+}
+
+.changes-detail-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.commit-sidebar {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.commit-history-card {
+  padding: 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(160, 198, 181, 0.08);
+}
+
 .change-row {
   display: flex;
   justify-content: space-between;
@@ -359,6 +402,11 @@ code {
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(160, 198, 181, 0.08);
+}
+
+.change-row-selected {
+  border-color: rgba(123, 224, 182, 0.28);
+  background: rgba(123, 224, 182, 0.07);
 }
 
 .change-row-main {
@@ -449,12 +497,20 @@ code {
   gap: 12px;
 }
 
+.commit-form-embedded {
+  margin-top: 0;
+}
+
 .diff-panel {
   margin-top: 16px;
   padding: 16px;
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(160, 198, 181, 0.08);
+}
+
+.diff-panel-embedded {
+  margin-top: 0;
 }
 
 .pr-panel {
@@ -733,7 +789,9 @@ code {
   .pr-panel,
   .hero-strip,
   .workspace-grid,
-  .sidebar-summary {
+  .sidebar-summary,
+  .changes-workspace,
+  .commit-sidebar {
     grid-template-columns: 1fr;
   }
 

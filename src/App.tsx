@@ -654,6 +654,7 @@ export function App() {
                   pending={workspacePending}
                   selectedDiffPath={selectedDiffPath}
                   diff={taskDiffQuery.data ?? null}
+                  recentCommits={visibleCommits}
                   onStage={async (path) => {
                     if (!selectedTaskId) {
                       return;
@@ -731,15 +732,6 @@ export function App() {
                   onOpenCompareUrl={async (url) => {
                     await openExternalUrlMutation.mutateAsync(url);
                   }}
-                />
-                <RecentCommitsPanel
-                  commits={visibleCommits}
-                  title="Recent Commits"
-                  subtitle={
-                    selectedTask
-                      ? "Latest commits for the selected task branch."
-                      : "Latest commits for the selected repository."
-                  }
                 />
                 <RepositoryDetail
                   snapshot={snapshotQuery.data ?? null}
